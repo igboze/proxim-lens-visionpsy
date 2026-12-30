@@ -80,12 +80,13 @@ export function createServer() {
         const vision = await checkVisionPsyHealth();
         if (vision?.model) vision.model = path.basename(vision.model);
         const keySet = String(process.env.PROXIM_API_KEY || process.env.PROXIM_SANDBOX_API_KEY || "").trim();
+        const disabled = String(process.env.PROXIM_DISABLE_LIVE_NIBSS || "").trim().toLowerCase() === "true";
         return sendJson(res, 200, {
           ok: true,
           service: "proxim-lens-visionpsy",
           vision,
-          sandboxConnected: Boolean(keySet),
-          nibssMode: keySet.startsWith("prx_live_") ? "live_nibss" : keySet ? "sandbox" : "local_only",
+          sandboxConnected: Boolean(keySet) || !disabled,
+          nibssMode: keySet.startsWith("prx_live_") ? "live_nibss" : keySet ? "sandbox" : disabled ? "local_only" : "public_live_nibss",
         });
       }
 

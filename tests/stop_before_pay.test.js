@@ -1,9 +1,14 @@
-import { describe, test } from "node:test";
+import { describe, test, before } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { verifyCbnNubanChecksum, sanitizeAccountCandidate, evaluateStopBeforePay } from "../src/stop_before_pay.js";
 import { extractJsonFromModelOutput } from "../src/visionpsy_client.js";
 import { createServer } from "../src/server.js";
+
+// Keep unit tests fast & offline-deterministic (live NIBSS runs by default in Playground & eval:live)
+before(() => {
+  process.env.PROXIM_DISABLE_LIVE_NIBSS = "true";
+});
 
 describe("Proxim Lens · QVAC VisionPsy2 & Stop-Before-Pay Guard", () => {
   test("1. CBN NUBAN check-digit algorithm validates real GTBank (058) checksum and catches 1-digit OCR misreads", () => {

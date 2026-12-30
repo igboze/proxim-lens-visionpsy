@@ -157,6 +157,9 @@ export const BENCHMARK_CASES = [
 async function run() {
   const evalMode = String(process.env.EVAL_MODE || "deterministic").toLowerCase();
   const isLive = evalMode === "live";
+  if (!isLive && !process.env.PROXIM_API_KEY && !process.env.PROXIM_SANDBOX_API_KEY) {
+    process.env.PROXIM_DISABLE_LIVE_NIBSS = "true";
+  }
 
   if (isLive) {
     const h = await checkVisionPsyHealth();

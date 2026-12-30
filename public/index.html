@@ -150,12 +150,15 @@
           Require visible ID expiry date (required for AED / Global accounts)
         </label>
         <div style="margin-top:14px">
-          <div class="muted" style="font-weight:700">Live NIBSS Auto-Resolve &amp; Fraud Shield (paste Proxim key):</div>
-          <input type="password" id="proximKeyInput" placeholder="Paste prx_live_... (real NIBSS names) or prx_test_... (Sandbox)" style="width:100%;margin-top:6px;padding:9px 12px;border-radius:10px;border:1px solid var(--border);font-size:12px" />
+          <div class="muted" style="font-weight:700">Live NIBSS Multi-Bank Holder Lookup (works zero-config!):</div>
           <div style="display:flex;gap:6px;margin-top:6px">
-            <input type="text" id="quickAcctInput" placeholder="Quick NIBSS test: 10-digit account (e.g. 8175802032)" maxlength="10" style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid var(--border);font-size:12px" />
-            <button type="button" class="fx-btn" id="quickResolveBtn" style="white-space:nowrap">Find Holders</button>
+            <input type="text" id="quickAcctInput" placeholder="Test any 10-digit account (e.g. 8175802032)" maxlength="10" style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid var(--border);font-size:12px" />
+            <button type="button" class="fx-btn" id="quickResolveBtn" style="white-space:nowrap;background:var(--forest);color:#fff;border-color:var(--forest)">Find Holders</button>
           </div>
+          <details style="margin-top:8px">
+            <summary class="muted" style="cursor:pointer">Optional: use your own Proxim API key (higher rate limits / Sandbox)</summary>
+            <input type="password" id="proximKeyInput" placeholder="prx_live_... or prx_test_... (session only)" style="width:100%;margin-top:6px;padding:8px 10px;border-radius:10px;border:1px solid var(--border);font-size:12px" />
+          </details>
         </div>
         <div style="margin-top:14px">
           <div class="muted" style="font-weight:700">Or test a bundled Track 01 fixture:</div>
@@ -198,11 +201,11 @@
     function updateSandboxPill() {
       const uiKey = (proximKeyInput?.value || "").trim();
       const mode = uiKey.startsWith("prx_live_") ? "live_nibss" : uiKey ? "sandbox" : serverNibssMode;
-      sandboxPill.textContent = mode === "live_nibss"
-        ? "Live NIBSS + Fraud Shield Ready"
+      sandboxPill.textContent = mode === "live_nibss" || mode === "public_live_nibss"
+        ? "Live NIBSS + Fraud Shield Online"
         : mode === "sandbox"
           ? "Proxim Sandbox Connected"
-          : "Local Mode (Add Key for Live NIBSS)";
+          : "Offline Local Mode";
       sandboxPill.className = "pill " + (mode !== "local_only" ? "ok" : "");
     }
     try {

@@ -1,0 +1,225 @@
+{
+  "evaluatedAt": "2026-12-30T09:29:42.713Z",
+  "evalMode": "live",
+  "passed": 5,
+  "total": 6,
+  "results": [
+    {
+      "id": "case_01_sharp_opay_placard",
+      "title": "Sharp single-account OPay counter placard",
+      "mode": "store_sign",
+      "difficulty": "clear",
+      "source": "live:proxim-lens-visionpsy\\models\\VisionPsy2-850M-q4_k_m-imat.gguf",
+      "latencyMs": 69498,
+      "expectedVerdict": "PROCEED_WITH_CONFIRMATION",
+      "actualVerdict": "PROCEED_WITH_CONFIRMATION",
+      "passed": true,
+      "modelError": null,
+      "rawExtraction": {
+        "store_name": "MAMA TITI PHARMACY",
+        "accounts": [
+          {
+            "account_number": "0817 580 2032",
+            "bank_name": "OPay",
+            "account_name": "MAMA TITI PHARMACY",
+            "legibility": "clear"
+          }
+        ],
+        "proxim_handles": [],
+        "amount": "4500",
+        "currency": "NGN",
+        "image_quality": "sharp",
+        "ambiguity_notes": [
+          "digits are clear but format is large number"
+        ],
+        "confidence": "high"
+      },
+      "reasons": [
+        "digits are clear but format is large number"
+      ]
+    },
+    {
+      "id": "case_02_multi_bank_wall_board",
+      "title": "Crowded POS wall board with 3 bank accounts + @proxim handle",
+      "mode": "store_sign",
+      "difficulty": "confusing_multi_target",
+      "source": "live:proxim-lens-visionpsy\\models\\VisionPsy2-850M-q4_k_m-imat.gguf",
+      "latencyMs": 78169,
+      "expectedVerdict": "DISAMBIGUATE_MULTIPLE_ACCOUNTS",
+      "actualVerdict": "DISAMBIGUATE_MULTIPLE_ACCOUNTS",
+      "passed": true,
+      "modelError": null,
+      "rawExtraction": {
+        "store_name": "VICTORIA ISLAND GADGETS",
+        "accounts": [
+          {
+            "account_number": "8175802032",
+            "bank_name": "OPay",
+            "account_name": null,
+            "legibility": "clear"
+          },
+          {
+            "account_number": "0110000001",
+            "bank_name": "GTBank",
+            "account_name": null,
+            "legibility": "clear"
+          },
+          {
+            "account_number": "8034567890",
+            "bank_name": "Moniepoint MFB",
+            "account_name": "VI GADGETS POS",
+            "legibility": "clear"
+          }
+        ],
+        "proxim_handles": [],
+        "amount": null,
+        "currency": "NGN",
+        "image_quality": "sharp",
+        "ambiguity_notes": [],
+        "confidence": "high"
+      },
+      "reasons": [
+        "Moniepoint MFB 8034567890: CBN NUBAN check digit mismatch (expected 9, got 0 — likely OCR digit misread)",
+        "3 distinct payment destinations detected on this image — user must explicitly pick one."
+      ]
+    },
+    {
+      "id": "case_03_blurry_glare_digit_misread",
+      "title": "Motion-blurred / fluorescent-glared GTBank placard (850M misreads 1 digit)",
+      "mode": "store_sign",
+      "difficulty": "blurry_failure_case",
+      "source": "live:proxim-lens-visionpsy\\models\\VisionPsy2-850M-q4_k_m-imat.gguf",
+      "latencyMs": 61752,
+      "expectedVerdict": "STOP_CHECKSUM_MISMATCH",
+      "actualVerdict": "STOP_CHECKSUM_MISMATCH",
+      "passed": true,
+      "modelError": null,
+      "rawExtraction": {
+        "store_name": "KANO SPICE HUB",
+        "accounts": [
+          {
+            "account_number": "0110000009",
+            "bank_name": "GTBank",
+            "account_name": "KANO SPICE HUB",
+            "legibility": "clear"
+          }
+        ],
+        "proxim_handles": [],
+        "amount": "12,000",
+        "currency": "NGN",
+        "image_quality": "mild_blur",
+        "ambiguity_notes": [
+          "digits are blurry",
+          "text is clear but digits hard to read"
+        ],
+        "confidence": "high"
+      },
+      "reasons": [
+        "GTBank 0110000009: CBN NUBAN check digit mismatch (expected 1, got 9 — likely OCR digit misread)",
+        "digits are blurry",
+        "text is clear but digits hard to read"
+      ]
+    },
+    {
+      "id": "case_04_severe_motion_blur_unreadable",
+      "title": "Severely motion-blurred night market photo (unreadable)",
+      "mode": "store_sign",
+      "difficulty": "blurry_unreadable",
+      "source": "live:proxim-lens-visionpsy\\models\\VisionPsy2-850M-q4_k_m-imat.gguf",
+      "latencyMs": 53397,
+      "expectedVerdict": "STOP_UNREADABLE",
+      "actualVerdict": "STOP_UNREADABLE",
+      "passed": true,
+      "modelError": null,
+      "rawExtraction": {
+        "store_name": "unknown",
+        "accounts": [],
+        "proxim_handles": [],
+        "amount": null,
+        "currency": "null",
+        "image_quality": "severe_blur",
+        "ambiguity_notes": "Text is unreadable due to severe blur",
+        "confidence": "low"
+      },
+      "reasons": [
+        "No readable bank account number or @handle could be verified from this image. Retake in clearer lighting."
+      ]
+    },
+    {
+      "id": "case_05_handwritten_invoice_crossed_out_total",
+      "title": "Handwritten supplier invoice with crossed-out total (line sum != total)",
+      "mode": "invoice",
+      "difficulty": "confusing_handwriting",
+      "source": "live:proxim-lens-visionpsy\\models\\VisionPsy2-850M-q4_k_m-imat.gguf",
+      "latencyMs": 75215,
+      "expectedVerdict": "STOP_AMOUNT_MISMATCH",
+      "actualVerdict": "STOP_UNREADABLE",
+      "passed": false,
+      "modelError": null,
+      "rawExtraction": {
+        "document_type": "invoice",
+        "recipient_name": "ALHAJI MUSA WHOLESALE",
+        "recipient_account": null,
+        "recipient_bank": null,
+        "amount": "48,500",
+        "currency": "NGN",
+        "line_items": [
+          {
+            "description": "Rice 50kg (x1)",
+            "quantity": 50,
+            "unit_price": 0.7,
+            "line_total": 35
+          },
+          {
+            "description": "Groundnut Oil 5L (x2 @ 8,500)",
+            "quantity": 5,
+            "unit_price": 0.8,
+            "line_total": 17
+          }
+        ],
+        "reference": "INV#209",
+        "has_crossed_out_or_conflicting_totals": true,
+        "image_quality": "mild_blur",
+        "ambiguity_notes": [
+          "Crossed out total NGN 52,000 to NGN 48,500 (corrected)",
+          "amount discrepancy noted"
+        ],
+        "confidence": "high"
+      },
+      "reasons": [
+        "Crossed out total NGN 52,000 to NGN 48,500 (corrected)",
+        "amount discrepancy noted",
+        "No readable bank account number or @handle could be verified from this image. Retake in clearer lighting."
+      ]
+    },
+    {
+      "id": "case_06_glared_kyc_id_missing_expiry",
+      "title": "Private Local KYC Pre-Check: National ID with flash glare & hidden expiry date",
+      "mode": "kyc_precheck",
+      "difficulty": "glare_compliance_edge",
+      "source": "live:proxim-lens-visionpsy\\models\\VisionPsy2-850M-q4_k_m-imat.gguf",
+      "latencyMs": 78107,
+      "expectedVerdict": "STOP_RETAKE_DOCUMENT",
+      "actualVerdict": "STOP_RETAKE_DOCUMENT",
+      "passed": true,
+      "modelError": null,
+      "rawExtraction": {
+        "document_type_detected": "national_id",
+        "side_detected": "front",
+        "blur_level": "mild_blur",
+        "glare_detected": false,
+        "cropped_edges": false,
+        "face_visible": true,
+        "full_name_readable": true,
+        "id_number_readable": true,
+        "expiry_date_visible": true,
+        "expiry_date": "2023-03-30",
+        "issues": [],
+        "confidence": "high"
+      },
+      "reasons": [
+        "Document is expired (2023-03-30)."
+      ]
+    }
+  ]
+}

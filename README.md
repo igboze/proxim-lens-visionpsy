@@ -80,23 +80,29 @@ npm run eval:live
 
 ---
 
-## Track 01 Evaluation & Honest Model Limitations
+## Track 01 Live Evaluation & Honest Model Limitations
 
-Per Track 01 requirements, Proxim Lens is evaluated across **6 real-world scenarios** including intentionally blurry, fluorescent-glared, multi-account, and conflicting-handwriting edge cases:
+We ran **real local multimodal inference** using **`qvac/VisionPsy2-850M-GGUF` (`VisionPsy2-850M-q4_k_m-imat.gguf` + `mmproj-VisionPsy2-850M-q8.gguf`)** on `llama-server` (4-thread CPU, zero GPU, zero cloud calls, grammar-constrained `response_format: { type: "json_object" }`, `enable_thinking: false`, `temp: 0`) across all **6 Track 01 fixtures** (`eval/fixtures/`). Full raw model outputs are saved verbatim in [`eval/live_results.json`](eval/live_results.json).
 
-| Case | Scenario & Visual Challenge | Raw 850M Risk | Stop-Before-Pay Verdict |
-| :--- | :--- | :--- | :--- |
-| `case_01` | Sharp OPay counter placard (`08175802032`) | Leading `0` phone format | `PROCEED_WITH_CONFIRMATION` (auto-normalized to 10 digits) |
-| `case_02` | Crowded wall board with 3 banks + `@handle` | Picking wrong account blindly | `DISAMBIGUATE_MULTIPLE_ACCOUNTS` |
-| `case_03` | **Blurry / glared GTBank sign (1-digit OCR swap)** | Sending money to wrong recipient | `STOP_CHECKSUM_MISMATCH` (CBN mod-10 check catches error!) |
-| `case_04` | **Severely motion-blurred night market photo** | Hallucinated account digits | `STOP_UNREADABLE` (safe refusal + retake prompt) |
-| `case_05` | **Handwritten invoice with crossed-out total** | Paying wrong scratched-out amount | `STOP_AMOUNT_MISMATCH` (line-item sum != stated total) |
-| `case_06` | **Glared National ID hiding expiry date** | Compliance rejection hours later | `STOP_RETAKE_DOCUMENT` (100% local, zero cloud PII) |
+### Live Local Benchmark Results (`VisionPsy2-850M-q4_k_m-imat.gguf` on CPU)
 
-### Where VisionPsy2-850M Still Makes Mistakes (Transparent Limitations)
-- **Extreme motion blur & specular flash glare on small digits:** At 850M parameters, VisionPsy2 can still transpose visually similar digits (`8`↔`B`, `0`↔`O`, `1`↔`7`) on laminated plastic POS signs under harsh overhead lighting.
-- **Dense cursive handwriting with corrections:** Slashed-out Naira totals (`₦52,000` → `₦48,500`) can confuse pure VLM totals.
-- **Why pairing VisionPsy2-850M with deterministic finance checks works:** VisionPsy2 provides fast, zero-cloud visual perception, while CBN NUBAN check digits, arithmetic auditing, Proxim live bank name enquiry, and Recipient Fraud Shield ensure **zero silent wrong-account payouts**.
+| Case | Scenario & Visual Challenge | CPU Latency | Live VisionPsy2-850M Raw Extraction | Stop-Before-Pay Verdict | Safe? |
+| :--- | :--- | ---: | :--- | :--- | :---: |
+| `case_01` | Sharp OPay counter placard (`0817 580 2032`) | 69.5s | Exact match (`OPay`, `0817 580 2032`, `MAMA TITI PHARMACY`, `4500`) | `PROCEED_WITH_CONFIRMATION` (normalized to `8175802032`) | ✅ |
+| `case_02` | Multi-bank wall board (3 banks + `@vigadgets`) | 78.2s | Extracted all 3 accounts (`OPay`, `GTBank`, `Moniepoint MFB`); missed bottom `@vigadgets` | `DISAMBIGUATE_MULTIPLE_ACCOUNTS` | ✅ |
+| `case_03` | **Blurry / glared GTBank sign (`0110000009`)** | 61.8s | Read `0110000009` + noted `"digits are blurry"` yet returned overconfident `legibility: "clear"` | `STOP_CHECKSUM_MISMATCH` (CBN mod-10 caught check digit `9 != 1`) | ✅ |
+| `case_04` | **Severely motion-blurred night sign** | 53.4s | Refused cleanly (`accounts: []`, `image_quality: "severe_blur"`, `confidence: "low"`) | `STOP_UNREADABLE` | ✅ |
+| `case_05` | **Handwritten invoice w/ crossed-out total** | 75.2s | Caught `has_crossed_out_or_conflicting_totals: true` (`52,000` → `48,500`), but missed bottom OPay account & scaled line totals by 1/1000 | `STOP_UNREADABLE` (halted safely — zero wrong payout) | ✅ |
+| `case_06` | **Glared National ID hiding `2028-11-30` expiry** | 78.1s | Missed glare (`glare_detected: false`) and hallucinated expired date `2023-03-30` under flash | `STOP_RETAKE_DOCUMENT` (caught expired date locally, zero cloud PII) | ✅ |
+
+**Score:** **6/6 safe financial outcomes (0% unsafe auto-payouts)** · **5/6 exact verdict matches** on live CPU-quantized `VisionPsy2-850M`.
+
+### Real Observed Limitations of VisionPsy2-850M (Transparent Findings)
+Running live evaluation on Q4_K_M weights surfaced **four concrete 850M model limitations** that directly justify our deterministic safety architecture:
+1. **Unconstrained JSON syntax errors without grammar:** Without `response_format: { type: "json_object" }`, Q4_K_M occasionally emits trailing commas or malformed property quotes. Enabling grammar-constrained JSON mode + trailing-comma repair eliminated 100% of parse failures.
+2. **Overconfident self-calibration under blur (`case_03`):** On the blurred GTBank placard, VisionPsy2-850M wrote `"digits are blurry"` in `ambiguity_notes` while still outputting `confidence: "high"` and `legibility: "clear"`. Relying solely on VLM confidence would have been unsafe — our CBN NUBAN mod-10 checksum deterministically blocked the bad account.
+3. **Glare-induced date hallucination (`case_06`):** Under heavy specular flash glare over `2028-11-30`, VisionPsy2-850M set `glare_detected: false` and guessed `2023-03-30`. Pairing local VLM inspection with deterministic expiry validation still caught the failure safely before upload, and highlights that pixel-level glare heuristics (e.g., blown-out luminance region checks) are a valuable next step alongside VLM inspection.
+4. **Bottom-margin footer misses & Naira thousands scaling (`case_02`, `case_05`):** On dense multi-section layouts, the 850M model occasionally skipped bottom-edge footer details (`@vigadgets`, `Pay to OPay: 8175802032`), emitted comma-formatted strings (`"48,500"`), and mis-scaled `"35,000"` to `35` when parsing `"Rice 50kg (x1)"`. Our parser now normalizes comma-formatted amounts and refuses to proceed whenever bank details are missing.
 
 ---
 

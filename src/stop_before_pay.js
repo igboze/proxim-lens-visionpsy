@@ -189,6 +189,20 @@ export async function verifyWithProximSandbox({ bankCode, accountNumber, account
   return { mode: "proxim_sandbox", bankResolved, fraudShield };
 }
 
+function parseNumericAmount(val) {
+  if (typeof val === "number") return Number.isFinite(val) ? val : NaN;
+  const cleaned = String(val ?? "").replace(/[^0-9.-]/g, "");
+  if (!cleaned) return NaN;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function normalizeStringList(val) {
+  if (Array.isArray(val)) return val.map((x) => String(x || "").trim()).filter(Boolean);
+  if (typeof val === "string" && val.trim()) return [val.trim()];
+  return [];
+}
+
 /**
  * Evaluate VisionPsy2 output and produce an explicit, auditable Stop-Before-Pay decision.
  */
@@ -267,12 +281,13 @@ export async function evaluateStopBeforePay({ mode, extracted, options = {} }) {
   }
 
   if (extracted?.unreadable || (candidates.length === 0 && handles.length === 0)) {
+    const notes = normalizeStringList(extracted?.ambiguity_notes);
     return {
       verdict: "STOP_UNREADABLE",
       shouldPause: true,
       safeToAutoProceed: false,
       reasons: [
-        ...(Array.isArray(extracted?.ambiguity_notes) ? extracted.ambiguity_notes : []),
+        ...notes,
         "No readable bank account number or @handle could be verified from this image. Retake in clearer lighting.",
       ],
       candidates,
@@ -284,15 +299,15 @@ export async function evaluateStopBeforePay({ mode, extracted, options = {} }) {
   let arithmeticCheck = null;
   if (mode === "invoice") {
     const items = Array.isArray(extracted?.line_items) ? extracted.line_items : [];
-    const statedAmount = Number(extracted?.amount);
+    const statedAmount = parseNumericAmount(extracted?.amount);
     if (extracted?.has_crossed_out_or_conflicting_totals) {
       reasons.push("Crossed-out or conflicting totals detected on the invoice — confirm exact payable amount with vendor.");
     }
     if (items.length > 0 && Number.isFinite(statedAmount) && statedAmount > 0) {
       const computedSum = items.reduce((acc, it) => {
-        const lt = Number(it.line_total);
-        const calc = Number(it.quantity || 1) * Number(it.unit_price || 0);
-        return acc + (Number.isFinite(lt) && lt > 0 ? lt : calc);
+        const lt = parseNumericAmount(it.line_total);
+        const calc = parseNumericAmount(it.quantity ?? 1) * parseNumericAmount(it.unit_price ?? 0);
+        return acc + (Number.isFinite(lt) && lt > 0 ? lt : (Number.isFinite(calc) ? calc : 0));
       }, 0);
       const diff = Math.abs(computedSum - statedAmount);
       const matches = computedSum > 0 && diff <= Math.max(1, statedAmount * 0.01);
@@ -328,10 +343,8 @@ export async function evaluateStopBeforePay({ mode, extracted, options = {} }) {
   if (candidates.length + handles.length > 1) {
     reasons.push(`${candidates.length + handles.length} distinct payment destinations detected on this image — user must explicitly pick one.`);
   }
-  if (Array.isArray(extracted?.ambiguity_notes)) {
-    for (const note of extracted.ambiguity_notes) {
-      if (note && !reasons.includes(note)) reasons.push(String(note));
-    }
+  for (const note of normalizeStringList(extracted?.ambiguity_notes)) {
+    if (note && !reasons.includes(note)) reasons.push(note);
   }
 
   let verdict = "PROCEED_WITH_CONFIRMATION";
@@ -342,12 +355,13 @@ export async function evaluateStopBeforePay({ mode, extracted, options = {} }) {
   else if (extracted?.has_crossed_out_or_conflicting_totals || (arithmeticCheck && !arithmeticCheck.matches)) verdict = "STOP_AMOUNT_MISMATCH";
   else if (candidates.length + handles.length > 1) verdict = "DISAMBIGUATE_MULTIPLE_ACCOUNTS";
 
+  const parsedAmount = parseNumericAmount(extracted?.amount);
   return {
     verdict,
     shouldPause: verdict !== "PROCEED_WITH_CONFIRMATION" || reasons.length > 0,
     safeToAutoProceed: false, // Money never moves without explicit user PIN/Passkey tap
     storeName: extracted?.store_name || extracted?.recipient_name || null,
-    amount: Number.isFinite(Number(extracted?.amount)) ? Number(extracted.amount) : null,
+    amount: Number.isFinite(parsedAmount) ? parsedAmount : null,
     currency: extracted?.currency || "NGN",
     confidence: extracted?.confidence || "medium",
     imageQuality: extracted?.image_quality || "sharp",

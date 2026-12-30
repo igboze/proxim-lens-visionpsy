@@ -101,15 +101,24 @@ export function extractJsonFromModelOutput(rawText) {
   if (!s) throw new Error("VisionPsy2 returned an empty response");
   s = s.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
   s = s.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  const tryParse = (candidate) => {
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // Repair trailing commas before } or ] emitted occasionally by compact 850M models
+      const repaired = candidate.replace(/,\s*([}\]])/g, "$1");
+      return JSON.parse(repaired);
+    }
+  };
   try {
-    return JSON.parse(s);
+    return tryParse(s);
   } catch {
     const start = s.indexOf("{");
     const end = s.lastIndexOf("}");
     if (start !== -1 && end > start) {
-      return JSON.parse(s.slice(start, end + 1));
+      return tryParse(s.slice(start, end + 1));
     }
-    throw new Error(`Could not parse JSON from VisionPsy2 output: ${s.slice(0, 140)}`);
+    throw new Error(`Could not parse JSON from VisionPsy2 output: ${s.slice(0, 180)}`);
   }
 }
 
@@ -207,6 +216,7 @@ async function callViaHttpServer({ imageBuffer, mimeType, prompt, maxTokens }) {
         model,
         temperature: 0,
         max_tokens: maxTokens,
+        response_format: { type: "json_object" },
         chat_template_kwargs: { enable_thinking: false },
         messages: [
           {

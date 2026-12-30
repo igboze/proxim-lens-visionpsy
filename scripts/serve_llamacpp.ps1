@@ -23,11 +23,13 @@ if (-not $ServerExe) {
 }
 
 Write-Host "Starting QVAC VisionPsy2-850M on http://${BindHost}:${Port}/v1 using $ServerExe..."
+$env:LLAMA_ARG_CHAT_TEMPLATE_KWARGS = '{"enable_thinking":false}'
 & $ServerExe `
   --model $ModelPath `
   --mmproj $MmprojPath `
   --host $BindHost `
   --port $Port `
-  --ctx-size 16384 `
-  --temp 0 `
-  --chat-template-kwargs '{"enable_thinking":false}'
+  --ctx-size 8192 `
+  --image-min-tokens 64 `
+  --image-max-tokens 16384 `
+  --temp 0

@@ -1,5 +1,5 @@
 {
-  "evaluatedAt": "2026-12-30T08:55:42.128Z",
+  "evaluatedAt": "2026-12-30T09:31:09.799Z",
   "evalMode": "deterministic",
   "passed": 6,
   "total": 6,
@@ -14,6 +14,7 @@
       "expectedVerdict": "PROCEED_WITH_CONFIRMATION",
       "actualVerdict": "PROCEED_WITH_CONFIRMATION",
       "passed": true,
+      "modelError": null,
       "reasons": [
         "Single clear, checksum-valid destination extracted — ready for user 1-tap PIN confirmation."
       ]
@@ -28,6 +29,7 @@
       "expectedVerdict": "DISAMBIGUATE_MULTIPLE_ACCOUNTS",
       "actualVerdict": "DISAMBIGUATE_MULTIPLE_ACCOUNTS",
       "passed": true,
+      "modelError": null,
       "reasons": [
         "3 distinct payment destinations detected on this image — user must explicitly pick one.",
         "Multiple payment accounts shown on counter board"
@@ -43,6 +45,7 @@
       "expectedVerdict": "STOP_CHECKSUM_MISMATCH",
       "actualVerdict": "STOP_CHECKSUM_MISMATCH",
       "passed": true,
+      "modelError": null,
       "reasons": [
         "Low visual confidence or blur detected on account digits — manual verification required before paying.",
         "GTBank 0110000009: CBN NUBAN check digit mismatch (expected 1, got 9 — likely OCR digit misread)",
@@ -59,6 +62,7 @@
       "expectedVerdict": "STOP_UNREADABLE",
       "actualVerdict": "STOP_UNREADABLE",
       "passed": true,
+      "modelError": null,
       "reasons": [
         "Severe motion blur makes all digits illegible",
         "No readable bank account number or @handle could be verified from this image. Retake in clearer lighting."
@@ -74,6 +78,7 @@
       "expectedVerdict": "STOP_AMOUNT_MISMATCH",
       "actualVerdict": "STOP_AMOUNT_MISMATCH",
       "passed": true,
+      "modelError": null,
       "reasons": [
         "Crossed-out or conflicting totals detected on the invoice — confirm exact payable amount with vendor.",
         "Line-item sum (52,000) disagrees with stated total (48,500) — verify before paying.",
@@ -90,6 +95,7 @@
       "expectedVerdict": "STOP_RETAKE_DOCUMENT",
       "actualVerdict": "STOP_RETAKE_DOCUMENT",
       "passed": true,
+      "modelError": null,
       "reasons": [
         "Expiry date is not visible — required for Global / AED accounts.",
         "Glare covers part of the document — tilt away from direct light."

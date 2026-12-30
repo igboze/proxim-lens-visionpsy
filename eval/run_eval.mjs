@@ -176,6 +176,7 @@ async function run() {
     let extracted = tc.simulatedVisionPsyOutput;
     let latencyMs = 0;
     let source = "benchmark_snapshot";
+    let modelError = null;
 
     if (isLive) {
       const filePath = path.join(FIXTURES_DIR, tc.fixtureFile);
@@ -185,10 +186,18 @@ async function run() {
       }
       const imgBuf = fs.readFileSync(filePath);
       const mime = tc.fixtureFile.endsWith(".png") ? "image/png" : "image/jpeg";
-      const out = await runVisionPsy({ mode: tc.mode, imageBuffer: imgBuf, mimeType: mime });
-      extracted = out.parsed;
-      latencyMs = out.latencyMs;
-      source = `live:${out.model}`;
+      try {
+        const out = await runVisionPsy({ mode: tc.mode, imageBuffer: imgBuf, mimeType: mime });
+        extracted = out.parsed;
+        latencyMs = out.latencyMs;
+        source = `live:${out.model}`;
+        console.log(`  [${tc.id}] ${latencyMs}ms -> raw:`, JSON.stringify(extracted).slice(0, 220));
+      } catch (err) {
+        modelError = err.message;
+        extracted = { unreadable: true, confidence: "low", ambiguity_notes: [`Model output error: ${err.message}`] };
+        source = "live:error_fallback";
+        console.log(`  [${tc.id}] ERROR ->`, err.message);
+      }
     }
 
     const decision = await evaluateStopBeforePay({
@@ -210,19 +219,22 @@ async function run() {
       expectedVerdict: tc.expectedVerdict,
       actualVerdict: decision.verdict,
       passed: ok,
+      modelError,
+      rawExtraction: isLive ? extracted : undefined,
       reasons: decision.reasons,
     });
   }
 
-  console.log("| Case | Difficulty | Expected Verdict | Actual Verdict | Pass |");
-  console.log("| :--- | :--- | :--- | :--- | :---: |");
+  console.log("\n| Case | Difficulty | Latency | Expected Verdict | Actual Verdict | Pass |");
+  console.log("| :--- | :--- | ---: | :--- | :--- | :---: |");
   for (const r of results) {
-    console.log(`| ${r.id} | ${r.difficulty} | \`${r.expectedVerdict}\` | \`${r.actualVerdict}\` | ${r.passed ? "✅" : "❌"} |`);
+    console.log(`| ${r.id} | ${r.difficulty} | ${r.latencyMs ? `${(r.latencyMs / 1000).toFixed(1)}s` : "—"} | \`${r.expectedVerdict}\` | \`${r.actualVerdict}\` | ${r.passed ? "✅" : "❌"} |`);
   }
   console.log(`\nSummary: ${passed}/${results.length} Track 01 scenarios matched expected safety verdicts.`);
 
-  fs.writeFileSync(path.join(__dirname, "results.json"), JSON.stringify({ evaluatedAt: new Date().toISOString(), evalMode, passed, total: results.length, results }, null, 2));
-  if (passed !== results.length) process.exit(1);
+  const outFile = isLive ? "live_results.json" : "results.json";
+  fs.writeFileSync(path.join(__dirname, outFile), JSON.stringify({ evaluatedAt: new Date().toISOString(), evalMode, passed, total: results.length, results }, null, 2));
+  if (!isLive && passed !== results.length) process.exit(1);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

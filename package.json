@@ -1,0 +1,29 @@
+{
+  "name": "proxim-lens-visionpsy",
+  "version": "1.0.0",
+  "description": "Proxim Lens (See-to-Pay): Local-first financial vision agent powered by Tether QVAC VisionPsy2-850M with deterministic Stop-Before-Pay verification for messy store counter signs, WhatsApp/handwritten invoices, and private zero-cloud KYC ID pre-checks.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/*.test.js",
+    "generate-fixtures": "node eval/generate_fixtures.mjs",
+    "eval": "node eval/run_eval.mjs",
+    "eval:live": "EVAL_MODE=live node eval/run_eval.mjs"
+  },
+  "keywords": [
+    "qvac",
+    "visionpsy2",
+    "tether",
+    "vision-language-model",
+    "local-ai",
+    "fintech",
+    "proxim",
+    "ocr",
+    "dorahacks",
+    "everyday-apps"
+  ]
+}

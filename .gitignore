@@ -1,0 +1,8 @@
+node_modules/
+.env
+models/
+.llama-bin/
+*.gguf
+.venv/
+__pycache__/
+.DS_Store

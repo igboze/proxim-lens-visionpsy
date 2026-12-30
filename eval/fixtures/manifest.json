@@ -1,0 +1,32 @@
+[
+  {
+    "file": "01_sharp_opay_placard.jpg",
+    "mode": "store_sign",
+    "label": "1. Sharp OPay Counter Placard"
+  },
+  {
+    "file": "02_multi_bank_board.jpg",
+    "mode": "store_sign",
+    "label": "2. Multi-Bank Wall Board (3 Banks + @handle)"
+  },
+  {
+    "file": "03_blurry_gtbank_glare.jpg",
+    "mode": "store_sign",
+    "label": "3. Blurry / Glared GTBank Sign (Bad Digit)"
+  },
+  {
+    "file": "04_severe_blur.jpg",
+    "mode": "store_sign",
+    "label": "4. Severely Motion-Blurred Night Sign"
+  },
+  {
+    "file": "05_handwritten_invoice.jpg",
+    "mode": "invoice",
+    "label": "5. Handwritten Invoice (Crossed-Out Total)"
+  },
+  {
+    "file": "06_glared_kyc_id.jpg",
+    "mode": "kyc_precheck",
+    "label": "6. Glared Sample ID (Hidden Expiry Date)"
+  }
+]

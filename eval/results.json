@@ -1,0 +1,99 @@
+{
+  "evaluatedAt": "2026-12-30T08:55:42.128Z",
+  "evalMode": "deterministic",
+  "passed": 6,
+  "total": 6,
+  "results": [
+    {
+      "id": "case_01_sharp_opay_placard",
+      "title": "Sharp single-account OPay counter placard",
+      "mode": "store_sign",
+      "difficulty": "clear",
+      "source": "benchmark_snapshot",
+      "latencyMs": 0,
+      "expectedVerdict": "PROCEED_WITH_CONFIRMATION",
+      "actualVerdict": "PROCEED_WITH_CONFIRMATION",
+      "passed": true,
+      "reasons": [
+        "Single clear, checksum-valid destination extracted — ready for user 1-tap PIN confirmation."
+      ]
+    },
+    {
+      "id": "case_02_multi_bank_wall_board",
+      "title": "Crowded POS wall board with 3 bank accounts + @proxim handle",
+      "mode": "store_sign",
+      "difficulty": "confusing_multi_target",
+      "source": "benchmark_snapshot",
+      "latencyMs": 0,
+      "expectedVerdict": "DISAMBIGUATE_MULTIPLE_ACCOUNTS",
+      "actualVerdict": "DISAMBIGUATE_MULTIPLE_ACCOUNTS",
+      "passed": true,
+      "reasons": [
+        "3 distinct payment destinations detected on this image — user must explicitly pick one.",
+        "Multiple payment accounts shown on counter board"
+      ]
+    },
+    {
+      "id": "case_03_blurry_glare_digit_misread",
+      "title": "Motion-blurred / fluorescent-glared GTBank placard (850M misreads 1 digit)",
+      "mode": "store_sign",
+      "difficulty": "blurry_failure_case",
+      "source": "benchmark_snapshot",
+      "latencyMs": 0,
+      "expectedVerdict": "STOP_CHECKSUM_MISMATCH",
+      "actualVerdict": "STOP_CHECKSUM_MISMATCH",
+      "passed": true,
+      "reasons": [
+        "Low visual confidence or blur detected on account digits — manual verification required before paying.",
+        "GTBank 0110000009: CBN NUBAN check digit mismatch (expected 1, got 9 — likely OCR digit misread)",
+        "Fluorescent glare over last two digits"
+      ]
+    },
+    {
+      "id": "case_04_severe_motion_blur_unreadable",
+      "title": "Severely motion-blurred night market photo (unreadable)",
+      "mode": "store_sign",
+      "difficulty": "blurry_unreadable",
+      "source": "benchmark_snapshot",
+      "latencyMs": 0,
+      "expectedVerdict": "STOP_UNREADABLE",
+      "actualVerdict": "STOP_UNREADABLE",
+      "passed": true,
+      "reasons": [
+        "Severe motion blur makes all digits illegible",
+        "No readable bank account number or @handle could be verified from this image. Retake in clearer lighting."
+      ]
+    },
+    {
+      "id": "case_05_handwritten_invoice_crossed_out_total",
+      "title": "Handwritten supplier invoice with crossed-out total (line sum != total)",
+      "mode": "invoice",
+      "difficulty": "confusing_handwriting",
+      "source": "benchmark_snapshot",
+      "latencyMs": 0,
+      "expectedVerdict": "STOP_AMOUNT_MISMATCH",
+      "actualVerdict": "STOP_AMOUNT_MISMATCH",
+      "passed": true,
+      "reasons": [
+        "Crossed-out or conflicting totals detected on the invoice — confirm exact payable amount with vendor.",
+        "Line-item sum (52,000) disagrees with stated total (48,500) — verify before paying.",
+        "Total 52,000 crossed out and rewritten as 48,500"
+      ]
+    },
+    {
+      "id": "case_06_glared_kyc_id_missing_expiry",
+      "title": "Private Local KYC Pre-Check: National ID with flash glare & hidden expiry date",
+      "mode": "kyc_precheck",
+      "difficulty": "glare_compliance_edge",
+      "source": "benchmark_snapshot",
+      "latencyMs": 0,
+      "expectedVerdict": "STOP_RETAKE_DOCUMENT",
+      "actualVerdict": "STOP_RETAKE_DOCUMENT",
+      "passed": true,
+      "reasons": [
+        "Expiry date is not visible — required for Global / AED accounts.",
+        "Glare covers part of the document — tilt away from direct light."
+      ]
+    }
+  ]
+}

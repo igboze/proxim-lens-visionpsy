@@ -197,7 +197,7 @@ async function callViaHttpServer({ imageBuffer, mimeType, prompt, maxTokens }) {
   const endpoint = /\/chat\/completions$/i.test(baseUrl) ? baseUrl : `${baseUrl}/chat/completions`;
   const model = String(process.env.VISIONPSY_MODEL || "qvac/VisionPsy2-850M").trim();
   const apiKey = String(process.env.VISIONPSY_API_KEY || "local-visionpsy").trim();
-  const timeoutMs = Number(process.env.VISIONPSY_TIMEOUT_MS || 60_000);
+  const timeoutMs = Number(process.env.VISIONPSY_TIMEOUT_MS || 180_000);
 
   const base64 = Buffer.isBuffer(imageBuffer) ? imageBuffer.toString("base64") : String(imageBuffer);
   const controller = new AbortController();

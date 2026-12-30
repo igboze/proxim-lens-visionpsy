@@ -3,8 +3,14 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { runVisionPsy, checkVisionPsyHealth } from "./visionpsy_client.js";
-import { evaluateStopBeforePay, verifyWithProximSandbox, predictLikelyBanksByNuban, NIGERIAN_BANKS } from "./stop_before_pay.js";
+import { checkVisionPsyHealth } from "./visionpsy_client.js";
+import { runAgentPipeline } from "./agent_pipeline.js";
+import {
+  transcribeWithTranscribePsy,
+  checkTranscribePsyHealth,
+  parseVoicePaymentIntent,
+} from "./transcribepsy_client.js";
+import { verifyWithProximSandbox, predictLikelyBanksByNuban, NIGERIAN_BANKS } from "./stop_before_pay.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -37,14 +43,14 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-function readJsonBody(req, maxBytes = 10 * 1024 * 1024) {
+function readJsonBody(req, maxBytes = 18 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on("data", (chunk) => {
       size += chunk.length;
       if (size > maxBytes) {
-        reject(new Error("Payload too large (max 10 MB)"));
+        reject(new Error("Payload too large (max 18 MB)"));
         req.destroy();
         return;
       }
@@ -63,12 +69,12 @@ function readJsonBody(req, maxBytes = 10 * 1024 * 1024) {
 }
 
 function detectMime(base64OrUrl, fallback = "image/jpeg") {
-  const m = String(base64OrUrl || "").match(/^data:(image\/[a-z0-9.+-]+);base64,/i);
+  const m = String(base64OrUrl || "").match(/^data:([a-z]+\/[a-z0-9.+-]+);base64,/i);
   return m ? m[1].toLowerCase() : fallback;
 }
 
 function stripDataUrl(raw) {
-  return String(raw || "").replace(/^data:image\/[a-z0-9.+-]+;base64,/i, "").trim();
+  return String(raw || "").replace(/^data:[a-z]+\/[a-z0-9.+-]+;base64,/i, "").trim();
 }
 
 export function createServer() {
@@ -78,7 +84,10 @@ export function createServer() {
 
     try {
       if (req.method === "GET" && pathname === "/api/health") {
-        const vision = await checkVisionPsyHealth();
+        const [vision, transcribePsy] = await Promise.all([
+          checkVisionPsyHealth(),
+          checkTranscribePsyHealth(),
+        ]);
         if (vision?.model) vision.model = path.basename(vision.model);
         const keySet = String(process.env.PROXIM_API_KEY || process.env.PROXIM_SANDBOX_API_KEY || "").trim();
         const disabled = String(process.env.PROXIM_DISABLE_LIVE_NIBSS || "").trim().toLowerCase() === "true";
@@ -86,8 +95,41 @@ export function createServer() {
           ok: true,
           service: "proxim-lens-visionpsy",
           vision,
+          transcribePsy,
           sandboxConnected: Boolean(keySet) || !disabled,
           nibssMode: keySet.startsWith("prx_live_") ? "live_nibss" : keySet ? "sandbox" : disabled ? "local_only" : "public_live_nibss",
+        });
+      }
+
+      if (req.method === "POST" && pathname === "/api/transcribe") {
+        const body = await readJsonBody(req);
+        if (body?.transcript && String(body.transcript).trim()) {
+          const transcript = String(body.transcript).trim();
+          return sendJson(res, 200, {
+            success: true,
+            runtime: "client_speech_local",
+            transcript,
+            intent: parseVoicePaymentIntent(transcript),
+            audioBytesSentToCloud: 0,
+          });
+        }
+        if (!body?.audioBase64) {
+          return sendJson(res, 400, { success: false, error: "Provide audioBase64 or transcript" });
+        }
+        const mimeType = detectMime(body.audioBase64, body.mimeType || "audio/webm");
+        const audioBuffer = Buffer.from(stripDataUrl(body.audioBase64), "base64");
+        const tx = await transcribeWithTranscribePsy({
+          audioBuffer,
+          mimeType,
+          filename: body.filename || "voice.webm",
+        });
+        if (!tx.ok) {
+          return sendJson(res, 503, { success: false, ...tx });
+        }
+        return sendJson(res, 200, {
+          success: true,
+          ...tx,
+          intent: parseVoicePaymentIntent(tx.transcript),
         });
       }
 
@@ -268,27 +310,55 @@ export function createServer() {
 
       if (req.method === "POST" && pathname === "/api/analyze") {
         const body = await readJsonBody(req);
-        const mode = ["store_sign", "invoice", "kyc_precheck"].includes(body?.mode) ? body.mode : "store_sign";
-        let imageBuffer = null;
-        let mimeType = body?.mimeType || "image/jpeg";
+        const allowedModes = ["store_sign", "invoice", "kyc_precheck", "kyc_front_back", "receipt_audit"];
+        const mode = allowedModes.includes(body?.mode) ? body.mode : "store_sign";
+        const images = [];
 
-        if (body?.fixtureFile) {
-          const safe = path.basename(String(body.fixtureFile));
+        const pushFixture = (fname) => {
+          const safe = path.basename(String(fname));
           const full = path.join(FIXTURES_DIR, safe);
-          if (!fs.existsSync(full)) return sendJson(res, 404, { error: "Fixture not found" });
-          imageBuffer = fs.readFileSync(full);
-          mimeType = safe.endsWith(".png") ? "image/png" : "image/jpeg";
+          if (!fs.existsSync(full)) return false;
+          images.push({
+            buffer: fs.readFileSync(full),
+            mimeType: safe.endsWith(".png") ? "image/png" : "image/jpeg",
+          });
+          return true;
+        };
+
+        if (Array.isArray(body?.fixtureFiles) && body.fixtureFiles.length > 0) {
+          for (const f of body.fixtureFiles.slice(0, 4)) {
+            if (!pushFixture(f)) return sendJson(res, 404, { error: `Fixture not found: ${f}` });
+          }
+        } else if (body?.fixtureFile) {
+          if (!pushFixture(body.fixtureFile)) return sendJson(res, 404, { error: "Fixture not found" });
+          if (body?.secondaryFixtureFile && !pushFixture(body.secondaryFixtureFile)) {
+            return sendJson(res, 404, { error: "Secondary fixture not found" });
+          }
+        } else if (Array.isArray(body?.images) && body.images.length > 0) {
+          for (const item of body.images.slice(0, 4)) {
+            const raw = typeof item === "string" ? item : item?.base64 || item?.imageBase64;
+            if (!raw) continue;
+            const mt = detectMime(raw, (typeof item === "object" && item?.mimeType) || "image/jpeg");
+            images.push({ buffer: Buffer.from(stripDataUrl(raw), "base64"), mimeType: mt });
+          }
         } else if (body?.imageBase64) {
-          mimeType = detectMime(body.imageBase64, mimeType);
-          imageBuffer = Buffer.from(stripDataUrl(body.imageBase64), "base64");
-        } else {
-          return sendJson(res, 400, { error: "Provide imageBase64 or fixtureFile" });
+          const mt1 = detectMime(body.imageBase64, body?.mimeType || "image/jpeg");
+          images.push({ buffer: Buffer.from(stripDataUrl(body.imageBase64), "base64"), mimeType: mt1 });
+          if (body?.secondaryImageBase64) {
+            const mt2 = detectMime(body.secondaryImageBase64, body?.secondaryMimeType || "image/jpeg");
+            images.push({ buffer: Buffer.from(stripDataUrl(body.secondaryImageBase64), "base64"), mimeType: mt2 });
+          }
         }
 
-        const modelOut = await runVisionPsy({ mode, imageBuffer, mimeType });
-        const decision = await evaluateStopBeforePay({
+        if (images.length === 0) {
+          return sendJson(res, 400, { error: "Provide imageBase64, images[], or fixtureFile" });
+        }
+
+        const result = await runAgentPipeline({
           mode,
-          extracted: modelOut.parsed,
+          images,
+          multiPass: body?.multiPass !== false,
+          voiceTranscript: typeof body?.voiceTranscript === "string" ? body.voiceTranscript.trim() : null,
           options: {
             requireExpiryDate: Boolean(body?.requireExpiryDate),
             proximApiKey: typeof body?.proximApiKey === "string" && body.proximApiKey.trim() ? body.proximApiKey.trim() : undefined,
@@ -297,14 +367,7 @@ export function createServer() {
 
         return sendJson(res, 200, {
           success: true,
-          mode,
-          vision: {
-            runtime: modelOut.runtime,
-            model: path.basename(String(modelOut.model || "VisionPsy2-850M")),
-            latencyMs: modelOut.latencyMs,
-          },
-          rawExtraction: modelOut.parsed,
-          decision,
+          ...result,
         });
       }
 

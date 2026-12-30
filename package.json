@@ -12,13 +12,17 @@
     "test": "node --test tests/*.test.js",
     "generate-fixtures": "node eval/generate_fixtures.mjs",
     "eval": "node eval/run_eval.mjs",
-    "eval:live": "EVAL_MODE=live node eval/run_eval.mjs"
+    "eval:live": "node eval/run_eval.mjs --live",
+    "eval:ablation": "node eval/run_eval.mjs --ablation"
   },
   "keywords": [
     "qvac",
     "visionpsy2",
+    "transcribepsy2",
     "tether",
     "vision-language-model",
+    "neuro-symbolic",
+    "multi-image",
     "local-ai",
     "fintech",
     "proxim",

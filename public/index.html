@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Proxim Lens · QVAC VisionPsy2 See-to-Pay Playground</title>
+  <title>Proxim Lens · QVAC VisionPsy2 + TranscribePsy2 See-to-Pay Agent</title>
   <style>
     :root {
       --forest: #002018;
       --forest-mid: #0a3629;
       --gold: #e0a82e;
-      --bg: #f6f8f6;
+      --bg: #f5f7f5;
       --card: #ffffff;
-      --border: #dfe6e2;
+      --border: #dce5e0;
       --text: #10241d;
       --muted: #586c63;
       --ok: #0f766e;
@@ -28,7 +28,7 @@
     header {
       background: linear-gradient(135deg, var(--forest), var(--forest-mid));
       color: #fff;
-      padding: 20px 28px;
+      padding: 18px 26px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -37,41 +37,45 @@
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand-dot {
-      width: 34px; height: 34px; border-radius: 10px;
+      width: 36px; height: 36px; border-radius: 10px;
       background: var(--gold); color: var(--forest);
-      display: grid; place-items: center; font-weight: 800; font-size: 16px;
+      display: grid; place-items: center; font-weight: 800; font-size: 17px;
     }
     .brand h1 { margin: 0; font-size: 18px; letter-spacing: -0.02em; }
     .brand p { margin: 2px 0 0; font-size: 12px; color: #b7cec4; }
     .pill {
       display: inline-flex; align-items: center; gap: 6px;
-      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
       background: rgba(255,255,255,0.12); color: #fff;
     }
-    .pill.ok { background: rgba(16, 185, 129, 0.22); color: #a7f3d0; }
-    .pill.bad { background: rgba(239, 68, 68, 0.22); color: #fecaca; }
-    main { max-width: 1180px; margin: 24px auto; padding: 0 20px 48px; }
-    .tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    .pill.ok { background: rgba(16, 185, 129, 0.24); color: #a7f3d0; }
+    .pill.warn { background: rgba(245, 158, 11, 0.26); color: #fde68a; }
+    .pill.bad { background: rgba(239, 68, 68, 0.24); color: #fecaca; }
+    main { max-width: 1240px; margin: 22px auto; padding: 0 20px 56px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
     .tab {
       border: 1px solid var(--border); background: var(--card); color: var(--text);
-      padding: 10px 16px; border-radius: 12px; font-weight: 600; font-size: 13px; cursor: pointer;
+      padding: 9px 14px; border-radius: 11px; font-weight: 600; font-size: 12.5px; cursor: pointer;
     }
     .tab.active { background: var(--forest); color: #fff; border-color: var(--forest); }
-    .grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 20px; }
-    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px; align-items: start; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
     .card {
       background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px;
       box-shadow: 0 2px 8px rgba(0,32,24,0.04);
     }
-    .card h2 { margin: 0 0 12px; font-size: 15px; }
+    .card h2 { margin: 0 0 10px; font-size: 15px; }
+    .drop-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .drop-grid.dual { grid-template-columns: 1fr 1fr; }
+    @media (max-width: 560px) { .drop-grid.dual { grid-template-columns: 1fr; } }
     .dropzone {
-      border: 2px dashed #b9cbc2; border-radius: 14px; padding: 26px 18px; text-align: center;
+      border: 2px dashed #b9cbc2; border-radius: 14px; padding: 20px 14px; text-align: center;
       cursor: pointer; background: #fbfdfb; transition: border-color .15s;
     }
     .dropzone:hover { border-color: var(--forest); }
     .preview {
-      max-width: 100%; max-height: 290px; border-radius: 12px; margin-top: 12px;
-      border: 1px solid var(--border); display: none;
+      max-width: 100%; max-height: 230px; border-radius: 10px; margin-top: 10px;
+      border: 1px solid var(--border); display: none; margin-left: auto; margin-right: auto;
     }
     .btn {
       width: 100%; margin-top: 14px; padding: 12px 18px; border: 0; border-radius: 12px;
@@ -79,44 +83,84 @@
     }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .verdict {
-      padding: 14px 16px; border-radius: 12px; font-weight: 700; font-size: 14px;
-      margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 13px 15px; border-radius: 12px; font-weight: 700; font-size: 13.5px;
+      margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     }
     .verdict.ok { background: #ecfdf5; color: var(--ok); border: 1px solid #a7f3d0; }
     .verdict.warn { background: #fffbeb; color: var(--warn); border: 1px solid #fde68a; }
     .verdict.stop { background: #fef2f2; color: var(--danger); border: 1px solid #fecaca; }
-    .reason-list { margin: 0 0 14px; padding-left: 18px; font-size: 13px; color: var(--text); }
-    .reason-list li { margin-bottom: 6px; }
+    .privacy-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 10px 13px; border-radius: 11px; margin-bottom: 12px;
+      background: #06281e; color: #d1fae5; font-size: 12px;
+    }
+    .privacy-bar strong { color: var(--gold); }
+    .telemetry-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px;
+      margin-bottom: 12px;
+    }
+    .metric-box {
+      border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; background: #fafcfb;
+    }
+    .metric-label { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; }
+    .metric-val { font-size: 13.5px; font-weight: 700; color: var(--text); margin-top: 3px; }
+    .trace-box {
+      border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; margin-bottom: 12px;
+      background: #fbfdfb;
+    }
+    .trace-item {
+      display: flex; gap: 8px; align-items: flex-start; font-size: 12px; padding: 5px 0;
+      border-bottom: 1px dashed #e5ece8;
+    }
+    .trace-item:last-child { border-bottom: 0; }
+    .trace-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px;
+      padding: 2px 6px; border-radius: 6px; background: #e8f1ec; color: var(--forest); font-weight: 700; white-space: nowrap;
+    }
+    .trace-tag.recovered, .trace-tag.corrected, .trace-tag.matched { background: #d1fae5; color: #065f46; }
+    .trace-tag.overrode_vlm { background: #fef3c7; color: #92400e; }
+    .reason-list { margin: 0 0 12px; padding-left: 18px; font-size: 13px; color: var(--text); }
+    .reason-list li { margin-bottom: 5px; }
     .acct {
       border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px;
       background: #fafcfb;
     }
-    .acct-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 14px; }
+    .acct-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 14px; gap: 8px; }
     .acct-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
     .badge {
-      font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 700;
+      font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 700; white-space: nowrap;
     }
     .badge.ok { background: #d1fae5; color: #065f46; }
     .badge.bad { background: #fee2e2; color: #991b1b; }
     .badge.warn { background: #fef3c7; color: #92400e; }
     pre {
-      background: #0d1b16; color: #d6ebe2; padding: 14px; border-radius: 12px;
-      font-size: 12px; overflow: auto; max-height: 260px; margin: 0;
+      background: #0d1b16; color: #d6ebe2; padding: 12px; border-radius: 12px;
+      font-size: 11.5px; overflow: auto; max-height: 240px; margin: 0;
     }
     .muted { font-size: 12px; color: var(--muted); }
-    .row { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; }
-    .fixtures { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; }
+    .fixtures { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .fx-btn {
       border: 1px solid var(--border); background: #f3f7f5; color: var(--forest);
-      padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+      padding: 6px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 600; cursor: pointer;
     }
     .fx-btn:hover { background: #e6f0eb; border-color: var(--forest); }
+    .voice-box {
+      margin-top: 14px; padding: 12px; border-radius: 12px;
+      background: #f3f8f5; border: 1px solid #d0e1d8;
+    }
+    .voice-row { display: flex; gap: 6px; margin-top: 6px; }
+    .mic-btn {
+      padding: 8px 12px; border-radius: 10px; border: 1px solid var(--forest);
+      background: var(--forest); color: #fff; font-weight: 700; font-size: 12px; cursor: pointer; white-space: nowrap;
+    }
+    .mic-btn.recording { background: var(--danger); border-color: var(--danger); }
     .pay-box {
       margin-top: 14px; border: 2px solid var(--forest); border-radius: 14px;
       padding: 16px; background: #f8fbf9;
     }
     .pay-box h3 { margin: 0 0 10px; font-size: 14px; color: var(--forest); display: flex; justify-content: space-between; align-items: center; }
-    .pay-field { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; margin-top: 4px; background: #fff; }
+    .pay-field { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; font-size: 13.5px; margin-top: 4px; background: #fff; }
     .pay-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
     .receipt {
       margin-top: 14px; border-radius: 16px; overflow: hidden; border: 1px solid #164e3d;
@@ -127,10 +171,10 @@
       padding: 18px 20px; text-align: center;
     }
     .receipt-amt { font-size: 28px; font-weight: 800; color: var(--gold); margin: 6px 0 4px; }
-    .receipt-body { padding: 16px 20px; font-size: 13px; }
-    .receipt-line { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef2f0; gap: 12px; }
+    .receipt-body { padding: 14px 18px; font-size: 12.5px; }
+    .receipt-line { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #eef2f0; gap: 12px; }
     .receipt-line:last-child { border-bottom: 0; }
-    .receipt-actions { display: flex; gap: 8px; padding: 0 20px 18px; flex-wrap: wrap; }
+    .receipt-actions { display: flex; gap: 8px; padding: 0 18px 16px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -138,59 +182,94 @@
     <div class="brand">
       <div class="brand-dot">P</div>
       <div>
-        <h1>Proxim Lens · See-to-Pay</h1>
-        <p>Local-first QVAC VisionPsy2-850M + Deterministic Stop-Before-Pay Guard</p>
+        <h1>Proxim Lens · Neuro-Symbolic See-to-Pay Agent</h1>
+        <p>QVAC VisionPsy2-850M + Multi-Pass Pixel Forensics + TranscribePsy2 Voice + Live NIBSS</p>
       </div>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <div style="display:flex;gap:7px;flex-wrap:wrap">
       <span id="healthPill" class="pill">Checking VisionPsy2...</span>
-      <span id="sandboxPill" class="pill">Sandbox: checking...</span>
+      <span id="voicePill" class="pill">Voice: checking...</span>
+      <span id="sandboxPill" class="pill">NIBSS: checking...</span>
     </div>
   </header>
 
   <main>
     <div class="tabs">
       <button class="tab active" data-mode="store_sign">1. Store Counter Sign</button>
-      <button class="tab" data-mode="invoice">2. Invoice / WhatsApp Screenshot</button>
-      <button class="tab" data-mode="kyc_precheck">3. Private Local KYC ID Pre-Check</button>
+      <button class="tab" data-mode="invoice">2. Invoice / Bill</button>
+      <button class="tab" data-mode="kyc_precheck">3. Local KYC ID</button>
+      <button class="tab" data-mode="kyc_front_back">4. Front + Back KYC (2-Image)</button>
+      <button class="tab" data-mode="receipt_audit">5. Fake Alert Receipt Audit</button>
     </div>
 
     <div class="grid">
       <section class="card">
-        <h2>Upload Photo or Screenshot</h2>
-        <p class="muted" id="modeDesc">Snap a shop counter board, POS stand, or multi-bank wall sign. VisionPsy2 extracts every account locally and Stop-Before-Pay verifies digits before money moves.</p>
-        <div class="dropzone" id="dropzone">
-          <input type="file" id="fileInput" accept="image/*" style="display:none" />
-          <strong>Click or drop an image here</strong>
-          <div class="muted" style="margin-top:6px">Processed 100% locally via QVAC VisionPsy2-850M — zero cloud LLM upload</div>
-          <img id="previewImg" class="preview" alt="Selected preview" />
+        <h2>Visual Input &amp; Agent Controls</h2>
+        <p class="muted" id="modeDesc">Snap a shop counter board, POS stand, or multi-bank wall sign. VisionPsy2 + Pixel Forensics extracts every account locally and live NIBSS verifies holder names before money moves.</p>
+
+        <div class="drop-grid" id="dropGrid">
+          <div class="dropzone" id="dropzone1">
+            <input type="file" id="fileInput1" accept="image/*" style="display:none" />
+            <strong id="dropLabel1">Click or drop primary image here</strong>
+            <div class="muted" style="margin-top:4px">0 image bytes leave localhost</div>
+            <img id="previewImg1" class="preview" alt="Primary preview" />
+          </div>
+          <div class="dropzone" id="dropzone2" style="display:none">
+            <input type="file" id="fileInput2" accept="image/*" style="display:none" />
+            <strong id="dropLabel2">Image 2: Back of ID (or Reference Receipt)</strong>
+            <div class="muted" style="margin-top:4px">Native VisionPsy2 multi-image comparison</div>
+            <img id="previewImg2" class="preview" alt="Secondary preview" />
+          </div>
         </div>
+
+        <label class="row">
+          <input type="checkbox" id="multiPassToggle" checked />
+          <span><strong>Agentic Multi-Pass + Pixel Forensics</strong> (autonomous footer zoom, glare enhance &amp; sensor override)</span>
+        </label>
         <label class="row" id="expiryRow" style="display:none">
           <input type="checkbox" id="requireExpiry" checked />
-          Require visible ID expiry date (required for AED / Global accounts)
+          <span>Require visible ID expiry date (required for Global / AED accounts)</span>
         </label>
+
+        <!-- QVAC TranscribePsy2 + Local Speech "Snap + Speak" Voice Bar -->
+        <div class="voice-box" id="voiceBox">
+          <div class="muted" style="font-weight:700;color:var(--forest)">🎙️ Snap + Speak · QVAC Voice-to-Payment Intent (Optional)</div>
+          <div class="voice-row">
+            <input type="text" id="voiceInput" placeholder='Say or type e.g. "Pay ₦5,000 to Flutterwave for lunch"' style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid var(--border);font-size:12px" />
+            <button type="button" class="mic-btn" id="micBtn">🎙️ Speak</button>
+          </div>
+          <div class="fixtures" style="margin-top:6px">
+            <button type="button" class="fx-btn voice-sample" data-cmd="Pay ₦5,000 to Flutterwave for lunch">“Pay ₦5k to Flutterwave”</button>
+            <button type="button" class="fx-btn voice-sample" data-cmd="Send 10,000 naira to OPay for pharmacy">“Send ₦10k to OPay”</button>
+            <button type="button" class="fx-btn voice-sample" data-cmd="Transfer 25k to GTBank for gadgets">“Transfer 25k to GTBank”</button>
+          </div>
+          <div class="muted" id="voiceStatus" style="margin-top:5px"></div>
+        </div>
+
         <div style="margin-top:14px">
-          <div class="muted" style="font-weight:700">Live NIBSS Multi-Bank Holder Lookup (works zero-config!):</div>
+          <div class="muted" style="font-weight:700">Live NIBSS Multi-Bank Holder Lookup (works zero-config):</div>
           <div style="display:flex;gap:6px;margin-top:6px">
-            <input type="text" id="quickAcctInput" placeholder="Test any 10-digit account (e.g. 8175802032)" maxlength="10" style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid var(--border);font-size:12px" />
+            <input type="text" id="quickAcctInput" placeholder="Test any 10-digit account (e.g. 9987939447)" maxlength="10" style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid var(--border);font-size:12px" />
             <button type="button" class="fx-btn" id="quickResolveBtn" style="white-space:nowrap;background:var(--forest);color:#fff;border-color:var(--forest)">Find Holders</button>
           </div>
-          <details style="margin-top:8px">
-            <summary class="muted" style="cursor:pointer">Optional: use your own Proxim API key (higher rate limits / Sandbox)</summary>
+          <details style="margin-top:6px">
+            <summary class="muted" style="cursor:pointer">Optional: paste your own Proxim API key (prx_live_... or prx_test_...)</summary>
             <input type="password" id="proximKeyInput" placeholder="prx_live_... or prx_test_... (session only)" style="width:100%;margin-top:6px;padding:8px 10px;border-radius:10px;border:1px solid var(--border);font-size:12px" />
           </details>
         </div>
+
         <div style="margin-top:14px">
-          <div class="muted" style="font-weight:700">Or test a bundled Track 01 fixture:</div>
+          <div class="muted" style="font-weight:700">Or test a bundled Track 01 fixture (1-click):</div>
           <div class="fixtures" id="fixtureButtons"></div>
         </div>
-        <button class="btn" id="analyzeBtn" disabled>Analyze with QVAC VisionPsy2-850M</button>
+
+        <button class="btn" id="analyzeBtn" disabled>Run Proxim Lens Agent (QVAC VisionPsy2-850M)</button>
       </section>
 
       <section class="card">
-        <h2>Stop-Before-Pay Verdict &amp; Raw Model Output</h2>
+        <h2>Agent Reasoning, Privacy Proof &amp; Stop-Before-Pay Verdict</h2>
         <div id="resultArea">
-          <p class="muted">Upload an image on the left and click <strong>Analyze</strong> to inspect QVAC VisionPsy2's raw visual extraction alongside Proxim's deterministic safety verdict.</p>
+          <p class="muted">Upload an image (or click any bundled Track 01 fixture on the left) and click <strong>Run Proxim Lens Agent</strong>. You will see the exact pixel forensics, autonomous multi-pass trace, Zero-Pixel-Leak byte audit, live NIBSS account holders, and PIN-gated payout drawer.</p>
         </div>
       </section>
     </div>
@@ -198,27 +277,66 @@
 
   <script>
     const MODE_DESC = {
-      store_sign: "Snap a shop counter board, POS stand, or multi-bank wall sign. VisionPsy2 extracts every account locally and Stop-Before-Pay verifies digits before money moves.",
-      invoice: "Upload a WhatsApp transfer screenshot or handwritten supplier bill. VisionPsy2 parses line items & totals while Proxim checks arithmetic & bank digits.",
-      kyc_precheck: "100% zero-cloud local ID inspection: catches blur, flash glare, cropped edges, and missing/expired dates before compliance submission."
+      store_sign: "Snap a shop counter board, POS stand, or multi-bank wall sign. VisionPsy2 + Pixel Forensics extracts every account locally and live NIBSS verifies holder names before money moves.",
+      invoice: "Upload a WhatsApp transfer screenshot or handwritten supplier bill. If Pass 1 misses bottom footer bank details, Pass 2 autonomously crops & zooms the footer strip while checking line-item arithmetic.",
+      kyc_precheck: "100% zero-cloud local ID inspection: Laplacian blur + localized flash-glare pixel sensors override overconfident VLM flags before compliance submission.",
+      kyc_front_back: "Native 2-image VisionPsy2 reasoning (MUIRBench format): upload Front + Back of an ID to cross-verify identity numbers, MRZ, expiry, blur, and glare with 0 bytes leaving localhost.",
+      receipt_audit: "Anti-Scam 'Fake Bank Alert' Auditor: inspect a customer's transfer screenshot (optionally alongside a real reference receipt) to flag font mismatches, patched amounts, fake session IDs, or generator watermarks."
     };
+
     let currentMode = "store_sign";
-    let selectedDataUrl = null;
-    let selectedFixture = null;
+    let img1DataUrl = null;
+    let img2DataUrl = null;
+    let fixture1 = null;
+    let fixture2 = null;
     let lastExtractedAmount = null;
     let lastExtractedNote = "";
+    let serverNibssMode = "local_only";
+    let transcribeServerHealthy = false;
+    let mediaRecorder = null;
+    let activeRecognition = null;
 
     const healthPill = document.getElementById("healthPill");
+    const voicePill = document.getElementById("voicePill");
     const sandboxPill = document.getElementById("sandboxPill");
-    const dropzone = document.getElementById("dropzone");
-    const fileInput = document.getElementById("fileInput");
-    const previewImg = document.getElementById("previewImg");
+    const dropGrid = document.getElementById("dropGrid");
+    const dropzone1 = document.getElementById("dropzone1");
+    const dropzone2 = document.getElementById("dropzone2");
+    const fileInput1 = document.getElementById("fileInput1");
+    const fileInput2 = document.getElementById("fileInput2");
+    const previewImg1 = document.getElementById("previewImg1");
+    const previewImg2 = document.getElementById("previewImg2");
     const analyzeBtn = document.getElementById("analyzeBtn");
     const resultArea = document.getElementById("resultArea");
     const expiryRow = document.getElementById("expiryRow");
+    const voiceBox = document.getElementById("voiceBox");
+    const voiceInput = document.getElementById("voiceInput");
+    const voiceStatus = document.getElementById("voiceStatus");
+    const micBtn = document.getElementById("micBtn");
     const fixtureButtons = document.getElementById("fixtureButtons");
     const proximKeyInput = document.getElementById("proximKeyInput");
-    let serverNibssMode = "local_only";
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+    }
+
+    function syncModeUI() {
+      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.mode === currentMode));
+      document.getElementById("modeDesc").textContent = MODE_DESC[currentMode] || "";
+      expiryRow.style.display = (currentMode === "kyc_precheck" || currentMode === "kyc_front_back") ? "flex" : "none";
+      const isDual = currentMode === "kyc_front_back" || currentMode === "receipt_audit";
+      dropzone2.style.display = isDual ? "block" : "none";
+      dropGrid.classList.toggle("dual", isDual);
+      document.getElementById("dropLabel1").textContent = currentMode === "kyc_front_back"
+        ? "Image 1: Front of ID"
+        : currentMode === "receipt_audit"
+          ? "Image 1: Customer Transfer Alert"
+          : "Click or drop primary image here";
+      document.getElementById("dropLabel2").textContent = currentMode === "kyc_front_back"
+        ? "Image 2: Back of ID (MRZ / Security)"
+        : "Image 2 (Optional): Genuine Reference Receipt";
+      voiceBox.style.display = (currentMode === "store_sign" || currentMode === "invoice") ? "block" : "none";
+    }
 
     function updateSandboxPill() {
       const uiKey = (proximKeyInput?.value || "").trim();
@@ -230,6 +348,7 @@
           : "Offline Local Mode";
       sandboxPill.className = "pill " + (mode !== "local_only" ? "ok" : "");
     }
+
     try {
       const savedKey = sessionStorage.getItem("proxim_lens_api_key");
       if (savedKey) proximKeyInput.value = savedKey;
@@ -241,30 +360,6 @@
       });
     } catch {}
 
-    async function loadFixtures() {
-      try {
-        const d = await fetch("/api/fixtures").then(r => r.json());
-        const list = d.fixtures || [];
-        fixtureButtons.innerHTML = list.map(f =>
-          `<button type="button" class="fx-btn" data-file="${esc(f.file)}" data-mode="${esc(f.mode)}">${esc(f.label)}</button>`
-        ).join("");
-        fixtureButtons.querySelectorAll(".fx-btn").forEach(btn => {
-          btn.addEventListener("click", () => {
-            selectedFixture = btn.dataset.file;
-            selectedDataUrl = null;
-            currentMode = btn.dataset.mode;
-            document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.mode === currentMode));
-            document.getElementById("modeDesc").textContent = MODE_DESC[currentMode];
-            expiryRow.style.display = currentMode === "kyc_precheck" ? "flex" : "none";
-            previewImg.src = `/fixtures/${encodeURIComponent(selectedFixture)}`;
-            previewImg.style.display = "block";
-            analyzeBtn.disabled = false;
-          });
-        });
-      } catch {}
-    }
-    loadFixtures();
-
     async function refreshHealth() {
       try {
         const d = await fetch("/api/health").then(r => r.json());
@@ -272,6 +367,13 @@
           ? `VisionPsy2 Online (${d.vision.model})`
           : `VisionPsy2 Offline (${d.vision?.endpoint || d.vision?.runtime})`;
         healthPill.className = "pill " + (d.vision?.healthy ? "ok" : "bad");
+
+        transcribeServerHealthy = Boolean(d.transcribePsy?.healthy);
+        voicePill.textContent = transcribeServerHealthy
+          ? `TranscribePsy2 Local Online`
+          : `Voice: Local Web Speech Ready`;
+        voicePill.className = "pill " + (transcribeServerHealthy ? "ok" : "warn");
+
         serverNibssMode = d.nibssMode || (d.sandboxConnected ? "sandbox" : "local_only");
         updateSandboxPill();
       } catch {
@@ -281,98 +383,255 @@
     }
     refreshHealth();
 
+    async function loadFixtures() {
+      try {
+        const d = await fetch("/api/fixtures").then(r => r.json());
+        const list = d.fixtures || [];
+        fixtureButtons.innerHTML = list.map(f =>
+          `<button type="button" class="fx-btn" data-file="${esc(f.file)}" data-file2="${esc(f.secondaryFile || "")}" data-mode="${esc(f.mode)}">${esc(f.label)}</button>`
+        ).join("");
+        fixtureButtons.querySelectorAll(".fx-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            fixture1 = btn.dataset.file;
+            fixture2 = btn.dataset.file2 || null;
+            img1DataUrl = null;
+            img2DataUrl = null;
+            currentMode = btn.dataset.mode;
+            syncModeUI();
+            previewImg1.src = `/fixtures/${encodeURIComponent(fixture1)}`;
+            previewImg1.style.display = "block";
+            if (fixture2) {
+              previewImg2.src = `/fixtures/${encodeURIComponent(fixture2)}`;
+              previewImg2.style.display = "block";
+            } else {
+              previewImg2.style.display = "none";
+            }
+            analyzeBtn.disabled = false;
+          });
+        });
+      } catch {}
+    }
+    loadFixtures();
+
     document.querySelectorAll(".tab").forEach(btn => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
         currentMode = btn.dataset.mode;
-        document.getElementById("modeDesc").textContent = MODE_DESC[currentMode];
-        expiryRow.style.display = currentMode === "kyc_precheck" ? "flex" : "none";
+        syncModeUI();
       });
     });
 
-    function loadFile(file) {
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        selectedFixture = null;
-        selectedDataUrl = reader.result;
-        previewImg.src = selectedDataUrl;
-        previewImg.style.display = "block";
-        analyzeBtn.disabled = false;
+    function bindDropzone(zone, input, preview, slot) {
+      const load = (file) => {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (slot === 1) {
+            fixture1 = null;
+            img1DataUrl = reader.result;
+          } else {
+            fixture2 = null;
+            img2DataUrl = reader.result;
+          }
+          preview.src = reader.result;
+          preview.style.display = "block";
+          if (img1DataUrl || fixture1) analyzeBtn.disabled = false;
+        };
+        reader.readAsDataURL(file);
       };
-      reader.readAsDataURL(file);
+      zone.addEventListener("click", () => input.click());
+      input.addEventListener("change", e => load(e.target.files[0]));
+      zone.addEventListener("dragover", e => e.preventDefault());
+      zone.addEventListener("drop", e => { e.preventDefault(); load(e.dataTransfer.files[0]); });
     }
+    bindDropzone(dropzone1, fileInput1, previewImg1, 1);
+    bindDropzone(dropzone2, fileInput2, previewImg2, 2);
 
-    dropzone.addEventListener("click", () => fileInput.click());
-    fileInput.addEventListener("change", e => loadFile(e.target.files[0]));
-    dropzone.addEventListener("dragover", e => e.preventDefault());
-    dropzone.addEventListener("drop", e => {
-      e.preventDefault();
-      loadFile(e.dataTransfer.files[0]);
+    // Voice sample chips
+    document.querySelectorAll(".voice-sample").forEach(btn => {
+      btn.addEventListener("click", () => {
+        voiceInput.value = btn.dataset.cmd;
+        voiceStatus.textContent = `Voice command ready: "${btn.dataset.cmd}"`;
+      });
     });
 
-    function esc(s) {
-      return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
-    }
-
-    analyzeBtn.addEventListener("click", async () => {
-      if (!selectedDataUrl && !selectedFixture) return;
-      analyzeBtn.disabled = true;
-      analyzeBtn.textContent = "Running local VisionPsy2-850M...";
-      resultArea.innerHTML = `<p class="muted">Running local inference + deterministic verification...</p>`;
-      try {
-        const res = await fetch("/api/analyze", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mode: currentMode,
-            ...(selectedFixture ? { fixtureFile: selectedFixture } : { imageBase64: selectedDataUrl }),
-            requireExpiryDate: document.getElementById("requireExpiry").checked,
-            ...(proximKeyInput.value.trim() ? { proximApiKey: proximKeyInput.value.trim() } : {}),
-          }),
-        }).then(r => r.json());
-
-        if (!res.success) {
-          resultArea.innerHTML = `<div class="verdict stop"><span>Inference Error</span></div><p class="muted">${esc(res.error)}</p>`;
-          return;
-        }
-        const dec = res.decision;
-        lastExtractedAmount = dec.amount || null;
-        lastExtractedNote = dec.storeName ? `Payment to ${dec.storeName}` : "";
-        const vClass = (dec.verdict === "PROCEED_WITH_CONFIRMATION" || dec.verdict === "READY_TO_UPLOAD")
-          ? "ok"
-          : (dec.verdict === "DISAMBIGUATE_MULTIPLE_ACCOUNTS" || dec.verdict === "STOP_BANK_UNRESOLVED" ? "warn" : "stop");
-
-        let html = `
-          <div class="verdict ${vClass}">
-            <span>${esc(dec.verdict)}</span>
-            <span style="font-size:12px;font-weight:600">${esc(res.vision.model)} · ${(res.vision.latencyMs / 1000).toFixed(1)}s</span>
-          </div>
-          <ul class="reason-list">${(dec.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
-        `;
-
-        if (Array.isArray(dec.candidates) && dec.candidates.length) {
-          html += dec.candidates.map(c => renderCandidateCard(c)).join("");
-        }
-
-        html += `<h3 style="font-size:13px;margin:14px 0 8px">Raw VisionPsy2-850M JSON</h3><pre>${esc(JSON.stringify(res.rawExtraction, null, 2))}</pre>`;
-        resultArea.innerHTML = html;
-        bindNibssChips();
-      } catch (err) {
-        resultArea.innerHTML = `<div class="verdict stop"><span>Request Failed</span></div><p class="muted">${esc(err.message)}</p>`;
-      } finally {
-        analyzeBtn.disabled = false;
-        analyzeBtn.textContent = "Analyze with QVAC VisionPsy2-850M";
+    // Live Mic Button (uses local QVAC TranscribePsy2 server if configured, else local browser SpeechRecognition)
+    micBtn.addEventListener("click", async () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        return;
       }
+      if (activeRecognition) {
+        activeRecognition.stop();
+        activeRecognition = null;
+        micBtn.classList.remove("recording");
+        micBtn.textContent = "🎙️ Speak";
+        return;
+      }
+
+      if (transcribeServerHealthy && navigator.mediaDevices?.getUserMedia) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const chunks = [];
+          mediaRecorder = new MediaRecorder(stream);
+          mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+          mediaRecorder.onstop = async () => {
+            stream.getTracks().forEach(t => t.stop());
+            micBtn.classList.remove("recording");
+            micBtn.textContent = "🎙️ Speak";
+            voiceStatus.textContent = "Transcribing locally with QVAC TranscribePsy2-0.6B...";
+            const blob = new Blob(chunks, { type: mediaRecorder.mimeType || "audio/webm" });
+            const reader = new FileReader();
+            reader.onloadend = async () => {
+              const r = await fetch("/api/transcribe", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ audioBase64: reader.result, mimeType: blob.type }),
+              }).then(x => x.json());
+              if (r.success && r.transcript) {
+                voiceInput.value = r.transcript;
+                voiceStatus.textContent = `TranscribePsy2 (${r.latencyMs}ms · 0 cloud bytes): "${r.transcript}"`;
+              } else {
+                voiceStatus.textContent = r.error || "Could not transcribe audio.";
+              }
+            };
+            reader.readAsDataURL(blob);
+          };
+          mediaRecorder.start();
+          micBtn.classList.add("recording");
+          micBtn.textContent = "⏹ Stop";
+          voiceStatus.textContent = "Listening locally (TranscribePsy2-0.6B)... click Stop when done.";
+          return;
+        } catch (err) {
+          voiceStatus.textContent = `Mic error: ${err.message}`;
+        }
+      }
+
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        voiceStatus.textContent = "Browser SpeechRecognition unavailable — type a voice command or click a sample chip above.";
+        return;
+      }
+      const rec = new SR();
+      rec.lang = "en-NG";
+      rec.interimResults = false;
+      activeRecognition = rec;
+      micBtn.classList.add("recording");
+      micBtn.textContent = "⏹ Listening...";
+      voiceStatus.textContent = "Speak your payment instruction now (e.g. 'Pay 5000 naira to Flutterwave for lunch')...";
+      rec.onresult = (ev) => {
+        const text = ev.results?.[0]?.[0]?.transcript || "";
+        if (text) {
+          voiceInput.value = text;
+          voiceStatus.textContent = `Captured voice command: "${text}"`;
+        }
+      };
+      rec.onerror = (ev) => { voiceStatus.textContent = `Speech error: ${ev.error}`; };
+      rec.onend = () => {
+        activeRecognition = null;
+        micBtn.classList.remove("recording");
+        micBtn.textContent = "🎙️ Speak";
+      };
+      rec.start();
     });
+
+    function renderPrivacyBar(audit) {
+      if (!audit) return "";
+      return `
+        <div class="privacy-bar">
+          <div>🔒 <strong>ZERO-PIXEL-LEAK PROOF:</strong> ${esc(audit.summary)}</div>
+          <span class="badge ok">Cloud Image Bytes: ${audit.imageBytesSentToCloudLlms}</span>
+        </div>
+      `;
+    }
+
+    function renderForensicsGrid(forensics) {
+      const list = Array.isArray(forensics) ? forensics : forensics ? [forensics] : [];
+      const first = list[0];
+      if (!first || !first.available) return "";
+      const cards = list.map((f, idx) => `
+        <div class="telemetry-grid">
+          <div class="metric-box">
+            <div class="metric-label">${list.length > 1 ? `Img ${idx + 1} ` : ""}Sharpness (Laplacian)</div>
+            <div class="metric-val">${esc(f.sharpnessScore)} · ${esc(f.blurLevel)}</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">${list.length > 1 ? `Img ${idx + 1} ` : ""}Specular Glare</div>
+            <div class="metric-val" style="color:${f.glareDetected ? "var(--danger)" : "var(--ok)"}">${f.glareDetected ? `YES (${esc(f.glareHotspot)} · ${f.hotspotBlownPct}%)` : "None detected"}</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Resolution / Size</div>
+            <div class="metric-val">${f.width}×${f.height} · ${(f.byteSize / 1024).toFixed(1)} KB</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Contrast σ</div>
+            <div class="metric-val">${esc(f.contrastStdDev)}</div>
+          </div>
+        </div>
+      `);
+      return cards.join("");
+    }
+
+    function renderAgentTrace(trace) {
+      if (!Array.isArray(trace) || !trace.length) return "";
+      return `
+        <div class="trace-box">
+          <div class="muted" style="font-weight:700;margin-bottom:6px;color:var(--forest)">🧠 Neuro-Symbolic Agent Trace (${trace.length} steps)</div>
+          ${trace.map(t => `
+            <div class="trace-item">
+              <span class="trace-tag ${esc(t.status || "")}">${esc(t.step)}</span>
+              <div>${esc(t.summary)}${t.latencyMs ? ` <span class="muted">(${(t.latencyMs / 1000).toFixed(1)}s)</span>` : ""}</div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function renderSpecialModeCards(dec) {
+      if (dec.kycFrontBack) {
+        const k = dec.kycFrontBack;
+        return `
+          <div class="acct">
+            <div class="acct-top">
+              <span>Multi-Image Front + Back KYC Cross-Check</span>
+              <span class="badge ${k.bothSidesPresent && k.sameDocument && k.idNumbersConsistent ? "ok" : "bad"}">${k.bothSidesPresent && k.sameDocument ? "2-Image Consistent" : "Mismatch Detected"}</span>
+            </div>
+            <div class="telemetry-grid" style="margin-top:10px;margin-bottom:0">
+              <div class="metric-box"><div class="metric-label">Document</div><div class="metric-val">${esc(k.documentType)}</div></div>
+              <div class="metric-box"><div class="metric-label">Holder Name</div><div class="metric-val">${esc(k.fullName || "—")}</div></div>
+              <div class="metric-box"><div class="metric-label">ID Numbers Match</div><div class="metric-val">${k.idNumbersConsistent ? "Yes ✅" : "Conflict ❌"}</div></div>
+              <div class="metric-box"><div class="metric-label">Expiry Date</div><div class="metric-val">${esc(k.expiryDate || "Not visible")}</div></div>
+            </div>
+          </div>
+        `;
+      }
+      if (dec.receiptAudit) {
+        const r = dec.receiptAudit;
+        const riskCls = r.riskLevel === "high" ? "bad" : r.riskLevel === "medium" ? "warn" : "ok";
+        return `
+          <div class="acct">
+            <div class="acct-top">
+              <span>Anti-Scam "Fake Bank Alert" Audit · ${esc(r.bankOrApp || "Transfer Receipt")}</span>
+              <span class="badge ${riskCls}">Tamper Risk: ${esc(String(r.riskLevel || "unknown").toUpperCase())}</span>
+            </div>
+            <div class="telemetry-grid" style="margin-top:10px">
+              <div class="metric-box"><div class="metric-label">Claimed Amount</div><div class="metric-val">${r.claimedAmount != null ? `${esc(r.currency)} ${Number(r.claimedAmount).toLocaleString()}` : "—"}</div></div>
+              <div class="metric-box"><div class="metric-label">Recipient</div><div class="metric-val">${esc(r.recipientName || "—")}</div></div>
+              <div class="metric-box"><div class="metric-label">Status Label</div><div class="metric-val">${esc(r.statusText || "—")}</div></div>
+              <div class="metric-box"><div class="metric-label">Session Ref</div><div class="metric-val">${esc(r.reference || "Missing")}</div></div>
+            </div>
+            ${r.tamperSignals?.length ? `<div class="muted" style="font-weight:700;color:var(--danger);margin-bottom:4px">Detected Visual Tamper Signals:</div><ul class="reason-list" style="margin-bottom:0">${r.tamperSignals.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+          </div>
+        `;
+      }
+      return "";
+    }
 
     function renderHolderMatchesHtml(matches, acctNum) {
       if (!Array.isArray(matches) || !matches.length) return "";
       return `
         <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px">
           <div class="muted" style="font-weight:700;margin-bottom:6px">Verified NIBSS Account Holders for <code>${esc(acctNum)}</code> — choose exact recipient:</div>
-          ${matches.map((m, idx) => {
+          ${matches.map((m) => {
             const risk = m.fraudCheck?.riskLevel || "clear";
             const riskCls = /high|critical|blocked/i.test(risk) ? "bad" : /med|warn/i.test(risk) ? "warn" : "ok";
             return `
@@ -418,7 +677,7 @@
       `;
     }
 
-    function openPaymentDrawer(container, recipient) {
+    function openPaymentDrawer(container, recipient, voicePrefill = null) {
       let box = container.querySelector(".pay-drawer-slot");
       if (!box) {
         box = document.createElement("div");
@@ -426,8 +685,8 @@
         container.appendChild(box);
       }
       const isRisky = /high|critical|blocked/i.test(recipient.risk || "");
-      const defaultAmt = lastExtractedAmount && Number(lastExtractedAmount) >= 100 ? Math.round(Number(lastExtractedAmount)) : 5000;
-      const defaultNote = lastExtractedNote || `Payment to ${recipient.name}`;
+      const defaultAmt = voicePrefill?.amountNgn || (lastExtractedAmount && Number(lastExtractedAmount) >= 100 ? Math.round(Number(lastExtractedAmount)) : 5000);
+      const defaultNote = voicePrefill?.narration || lastExtractedNote || `Payment to ${recipient.name}`;
       const uiKey = (proximKeyInput?.value || "").trim();
       const modeHint = uiKey.startsWith("prx_live_")
         ? "LIVE MODE · Real NIBSS transfer via Proxim"
@@ -441,7 +700,8 @@
             <span>Send Money to ${esc(recipient.name)}</span>
             <span class="badge ok">${esc(recipient.bank)}</span>
           </h3>
-          <div class="muted" style="margin-bottom:8px">
+          ${voicePrefill ? `<div class="badge ok" style="margin-bottom:8px;display:inline-block">🎙️ Pre-filled from Voice Intent — stopped at 4-Digit PIN gate</div>` : ""}
+          <div class="muted" style="margin-bottom:6px">
             Account: <code>${esc(recipient.acct)}</code> · Bank Code: <code>${esc(recipient.code || "NIBSS")}</code> · Fraud Shield: <strong>${esc(recipient.risk || "clear")}</strong>
           </div>
           <div class="muted" style="margin-bottom:10px;font-weight:600;color:var(--forest)">${esc(modeHint)}</div>
@@ -497,14 +757,8 @@
         const amountNgn = Number(amtInput.value);
         const pin = pinInput.value.trim();
         const ack = box.querySelector(".pay-fraud-ack")?.checked || false;
-        if (!Number.isFinite(amountNgn) || amountNgn < 100) {
-          errEl.textContent = "Enter at least ₦100.";
-          return;
-        }
-        if (!/^\d{4,12}$/.test(pin)) {
-          errEl.textContent = "Enter a 4-digit Transaction PIN to confirm payment.";
-          return;
-        }
+        if (!Number.isFinite(amountNgn) || amountNgn < 100) { errEl.textContent = "Enter at least ₦100."; return; }
+        if (!/^\d{4,12}$/.test(pin)) { errEl.textContent = "Enter a 4-digit Transaction PIN to confirm payment."; return; }
         submitBtn.disabled = true;
         submitBtn.textContent = "Authorizing & routing via Proxim...";
         try {
@@ -599,10 +853,6 @@
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ accountNumber: acct, nipCode, proximApiKey: apiKey || undefined }),
             }).then(x => x.json());
-            if (r.mode === "local_deterministic") {
-              if (statusEl) statusEl.innerHTML = `⚠️ Paste a Proxim API key (<code>prx_live_...</code> for real Nigerian holder names, or <code>prx_test_...</code> for Sandbox) on the left first.`;
-              return;
-            }
             if (r.apiError) {
               if (statusEl) statusEl.innerHTML = `❌ NIBSS API error: ${esc(r.apiError)}`;
               return;
@@ -622,6 +872,102 @@
         });
       });
     }
+
+    analyzeBtn.addEventListener("click", async () => {
+      if (!img1DataUrl && !fixture1) return;
+      analyzeBtn.disabled = true;
+      const multiPass = document.getElementById("multiPassToggle").checked;
+      analyzeBtn.textContent = multiPass
+        ? "Running Pixel Forensics + Multi-Pass VisionPsy2-850M..."
+        : "Running Single-Shot VisionPsy2-850M...";
+      resultArea.innerHTML = `<p class="muted">Running local pixel forensics + QVAC VisionPsy2-850M${multiPass ? " (with autonomous Pass-2 self-correction)" : ""} + live NIBSS verification...</p>`;
+
+      try {
+        const payload = {
+          mode: currentMode,
+          multiPass,
+          requireExpiryDate: document.getElementById("requireExpiry").checked,
+          ...(voiceInput.value.trim() ? { voiceTranscript: voiceInput.value.trim() } : {}),
+          ...(proximKeyInput.value.trim() ? { proximApiKey: proximKeyInput.value.trim() } : {}),
+        };
+        if (fixture1) {
+          payload.fixtureFile = fixture1;
+          if (fixture2) payload.secondaryFixtureFile = fixture2;
+        } else {
+          payload.imageBase64 = img1DataUrl;
+          if (img2DataUrl) payload.secondaryImageBase64 = img2DataUrl;
+        }
+
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }).then(r => r.json());
+
+        if (!res.success) {
+          resultArea.innerHTML = `<div class="verdict stop"><span>Inference Error</span></div><p class="muted">${esc(res.error)}</p>`;
+          return;
+        }
+
+        const dec = res.decision;
+        lastExtractedAmount = dec.amount || null;
+        lastExtractedNote = dec.storeName ? `Payment to ${dec.storeName}` : "";
+        const okVerdicts = ["PROCEED_WITH_CONFIRMATION", "READY_TO_UPLOAD", "RECEIPT_APPEARS_CONSISTENT"];
+        const warnVerdicts = ["DISAMBIGUATE_MULTIPLE_ACCOUNTS", "STOP_BANK_UNRESOLVED", "VERIFY_IN_LEDGER_FIRST"];
+        const vClass = okVerdicts.includes(dec.verdict) ? "ok" : warnVerdicts.includes(dec.verdict) ? "warn" : "stop";
+
+        let html = renderPrivacyBar(res.privacyAudit);
+        html += `
+          <div class="verdict ${vClass}">
+            <span>${esc(dec.verdict)}</span>
+            <span style="font-size:11.5px;font-weight:600">${esc(res.vision.model)} · ${res.vision.passes || 1} pass${(res.vision.passes || 1) > 1 ? "es" : ""} · ${res.vision.imageCount || 1} img · ${(res.vision.latencyMs / 1000).toFixed(1)}s</span>
+          </div>
+          <ul class="reason-list">${(dec.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
+        `;
+
+        if (res.voiceBinding) {
+          html += `
+            <div class="acct" style="border-color:#0f766e;background:#f0fdfa">
+              <div class="acct-top">
+                <span>🎙️ QVAC Voice-to-Vision Intent</span>
+                <span class="badge ${res.voiceBinding.autoSelected ? "ok" : "warn"}">${res.voiceBinding.autoSelected ? "Recipient Matched" : "Parsed"}</span>
+              </div>
+              <div class="acct-sub">${esc(res.voiceBinding.note)}</div>
+            </div>
+          `;
+        }
+
+        html += renderForensicsGrid(res.forensics);
+        html += renderAgentTrace(res.agentTrace);
+        html += renderSpecialModeCards(dec);
+
+        if (Array.isArray(dec.candidates) && dec.candidates.length) {
+          html += dec.candidates.map(c => renderCandidateCard(c)).join("");
+        }
+
+        html += `<details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-weight:700">Inspect Raw VisionPsy2-850M JSON</summary><pre style="margin-top:8px">${esc(JSON.stringify(res.rawExtraction, null, 2))}</pre></details>`;
+        resultArea.innerHTML = html;
+        bindNibssChips();
+
+        // Auto-open the PIN-gated Payment Drawer if Voice Intent matched a verified NIBSS holder!
+        if (res.voiceBinding?.autoSelected && res.voiceBinding.matchedHolder) {
+          const mh = res.voiceBinding.matchedHolder;
+          const firstCard = resultArea.querySelector(".acct:last-of-type") || resultArea;
+          openPaymentDrawer(firstCard, {
+            name: mh.accountName || mh.accountNumber,
+            bank: mh.bankName || "Verified Bank",
+            code: mh.bankCode || "",
+            acct: mh.accountNumber,
+            risk: mh.fraudCheck?.riskLevel || "clear",
+          }, res.voiceBinding);
+        }
+      } catch (err) {
+        resultArea.innerHTML = `<div class="verdict stop"><span>Request Failed</span></div><p class="muted">${esc(err.message)}</p>`;
+      } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = "Run Proxim Lens Agent (QVAC VisionPsy2-850M)";
+      }
+    });
 
     document.getElementById("quickResolveBtn")?.addEventListener("click", async () => {
       const acct = (document.getElementById("quickAcctInput")?.value || "").replace(/\D/g, "");
@@ -645,7 +991,7 @@
           nibssVerified: matches.length > 0,
           resolvedMatches: matches,
           likelyBanks: r.likelyBanks || [],
-          apiError: r.apiError || (r.mode === "local_deterministic" ? "Add a Proxim API key (prx_live_... or prx_test_...) on the left to fetch live NIBSS holder names." : null),
+          apiError: r.apiError || null,
           legibility: "manual",
         };
         const vText = matches.length > 1 ? "DISAMBIGUATE_MULTIPLE_ACCOUNTS" : matches.length === 1 ? "NIBSS_HOLDER_VERIFIED" : "STOP_BANK_UNRESOLVED";

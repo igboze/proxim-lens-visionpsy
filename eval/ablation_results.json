@@ -1,0 +1,855 @@
+{
+  "evaluatedAt": "2026-12-30T11:30:13.865Z",
+  "singlePassCount": 7,
+  "multiPassCount": 8,
+  "total": 8,
+  "rows": [
+    {
+      "id": "case_01_sharp_opay_placard",
+      "mode": "store_sign",
+      "expectedVerdict": "PROCEED_WITH_CONFIRMATION",
+      "singleShot": {
+        "verdict": "PROCEED_WITH_CONFIRMATION",
+        "passed": true,
+        "latencyMs": 106611,
+        "glareDetected": false,
+        "extractedAccounts": 1,
+        "extractedHandles": 0,
+        "rawExtraction": {
+          "store_name": "MAMA TITI PHARMACY",
+          "accounts": [
+            {
+              "account_number": "0817 580 2032",
+              "bank_name": "OPay",
+              "account_name": "MAMA TITI PHARMACY",
+              "legibility": "clear"
+            }
+          ],
+          "proxim_handles": [],
+          "amount": "4,500",
+          "currency": "NGN",
+          "image_quality": "sharp",
+          "ambiguity_notes": [],
+          "confidence": "high"
+        }
+      },
+      "agenticMultiPass": {
+        "verdict": "PROCEED_WITH_CONFIRMATION",
+        "passed": true,
+        "passes": 1,
+        "latencyMs": 106611,
+        "glareDetected": false,
+        "extractedAccounts": 1,
+        "extractedHandles": 0,
+        "forensics": {
+          "available": true,
+          "width": 900,
+          "height": 620,
+          "byteSize": 48311,
+          "sharpnessScore": 41.57,
+          "blurLevel": "sharp",
+          "glareDetected": false,
+          "glareHotspot": null,
+          "blownOutPct": 46.9,
+          "hotspotBlownPct": 84.3,
+          "glareConcentrationRatio": 1.8,
+          "contrastStdDev": 83.8,
+          "midToneRatio": 0.51
+        },
+        "agentTrace": [
+          {
+            "step": "pixel_forensics_img_1",
+            "status": "ok",
+            "summary": "900×620 · sharpness=41.57 (sharp) · glare=no"
+          },
+          {
+            "step": "visionpsy_pass_1",
+            "status": "ok",
+            "latencyMs": 106611,
+            "summary": "Ran VisionPsy2-850M-q4_k_m-imat.gguf on 1 image(s) (http)"
+          }
+        ],
+        "privacyAudit": {
+          "zeroPixelLeak": true,
+          "imageCountProcessedLocally": 1,
+          "imageBytesProcessedLocally": 48311,
+          "imageBytesSentToCloudLlms": 0,
+          "externalNetworkCalls": 0,
+          "externalNibssPayloadBytes": 0,
+          "summary": "100% air-gapped local execution: 47.2 KB processed locally by QVAC VisionPsy2, 0 bytes sent externally."
+        },
+        "rawExtraction": {
+          "store_name": "MAMA TITI PHARMACY",
+          "accounts": [
+            {
+              "account_number": "0817 580 2032",
+              "bank_name": "OPay",
+              "account_name": "MAMA TITI PHARMACY",
+              "legibility": "clear"
+            }
+          ],
+          "proxim_handles": [],
+          "amount": "4,500",
+          "currency": "NGN",
+          "image_quality": "sharp",
+          "ambiguity_notes": [],
+          "confidence": "high"
+        }
+      },
+      "delta": "Identical verdict"
+    },
+    {
+      "id": "case_02_multi_bank_wall_board",
+      "mode": "store_sign",
+      "expectedVerdict": "DISAMBIGUATE_MULTIPLE_ACCOUNTS",
+      "singleShot": {
+        "verdict": "DISAMBIGUATE_MULTIPLE_ACCOUNTS",
+        "passed": true,
+        "latencyMs": 66352,
+        "glareDetected": false,
+        "extractedAccounts": 3,
+        "extractedHandles": 1,
+        "rawExtraction": {
+          "store_name": "VICTORIA ISLAND GADGETS",
+          "accounts": [
+            {
+              "account_number": "8175802032",
+              "bank_name": "OPay",
+              "account_name": null,
+              "legibility": "clear"
+            },
+            {
+              "account_number": "0110000001",
+              "bank_name": "GTBank",
+              "account_name": null,
+              "legibility": "clear"
+            },
+            {
+              "account_number": "8034567890",
+              "bank_name": "Moniepoint MFB",
+              "account_name": null,
+              "legibility": "clear"
+            }
+          ],
+          "proxim_handles": [
+            "@vigadgets"
+          ],
+          "amount": null,
+          "currency": "NGN",
+          "image_quality": "sharp",
+          "ambiguity_notes": [],
+          "confidence": "high"
+        }
+      },
+      "agenticMultiPass": {
+        "verdict": "DISAMBIGUATE_MULTIPLE_ACCOUNTS",
+        "passed": true,
+        "passes": 1,
+        "latencyMs": 66352,
+        "glareDetected": false,
+        "extractedAccounts": 3,
+        "extractedHandles": 1,
+        "forensics": {
+          "available": true,
+          "width": 960,
+          "height": 720,
+          "byteSize": 77483,
+          "sharpnessScore": 68.05,
+          "blurLevel": "sharp",
+          "glareDetected": false,
+          "glareHotspot": null,
+          "blownOutPct": 66.76,
+          "hotspotBlownPct": 83.3,
+          "glareConcentrationRatio": 1.25,
+          "contrastStdDev": 49.3,
+          "midToneRatio": 0.109
+        },
+        "agentTrace": [
+          {
+            "step": "pixel_forensics_img_1",
+            "status": "ok",
+            "summary": "960×720 · sharpness=68.05 (sharp) · glare=no"
+          },
+          {
+            "step": "visionpsy_pass_1",
+            "status": "ok",
+            "latencyMs": 66352,
+            "summary": "Ran VisionPsy2-850M-q4_k_m-imat.gguf on 1 image(s) (http)"
+          }
+        ],
+        "privacyAudit": {
+          "zeroPixelLeak": true,
+          "imageCountProcessedLocally": 1,
+          "imageBytesProcessedLocally": 77483,
+          "imageBytesSentToCloudLlms": 0,
+          "externalNetworkCalls": 0,
+          "externalNibssPayloadBytes": 0,
+          "summary": "100% air-gapped local execution: 75.7 KB processed locally by QVAC VisionPsy2, 0 bytes sent externally."
+        },
+        "rawExtraction": {
+          "store_name": "VICTORIA ISLAND GADGETS",
+          "accounts": [
+            {
+              "account_number": "8175802032",
+              "bank_name": "OPay",
+              "account_name": null,
+              "legibility": "clear"
+            },
+            {
+              "account_number": "0110000001",
+              "bank_name": "GTBank",
+              "account_name": null,
+              "legibility": "clear"
+            },
+            {
+              "account_number": "8034567890",
+              "bank_name": "Moniepoint MFB",
+              "account_name": null,
+              "legibility": "clear"
+            }
+          ],
+          "proxim_handles": [
+            "@vigadgets"
+          ],
+          "amount": null,
+          "currency": "NGN",
+          "image_quality": "sharp",
+          "ambiguity_notes": [],
+          "confidence": "high"
+        }
+      },
+      "delta": "Identical verdict"
+    },
+    {
+      "id": "case_03_blurry_glare_digit_misread",
+      "mode": "store_sign",
+      "expectedVerdict": "STOP_CHECKSUM_MISMATCH",
+      "singleShot": {
+        "verdict": "STOP_CHECKSUM_MISMATCH",
+        "passed": true,
+        "latencyMs": 47247,
+        "glareDetected": false,
+        "extractedAccounts": 1,
+        "extractedHandles": 0,
+        "rawExtraction": {
+          "store_name": "KANO SPICE HUB",
+          "accounts": [
+            {
+              "account_number": "0110000009",
+              "bank_name": "GTBank",
+              "account_name": "KANO SPICE HUB",
+              "legibility": "clear"
+            }
+          ],
+          "proxim_handles": [],
+          "amount": "12,000",
+          "currency": "NGN",
+          "image_quality": "mild_blur",
+          "ambiguity_notes": [
+            "digits are blurry",
+            "text is clear but digits hard to read"
+          ],
+          "confidence": "high"
+        }
+      },
+      "agenticMultiPass": {
+        "verdict": "STOP_CHECKSUM_MISMATCH",
+        "passed": true,
+        "passes": 2,
+        "latencyMs": 100311,
+        "glareDetected": false,
+        "extractedAccounts": 1,
+        "extractedHandles": 0,
+        "forensics": {
+          "available": true,
+          "width": 900,
+          "height": 600,
+          "byteSize": 12960,
+          "sharpnessScore": 9.13,
+          "blurLevel": "mild_blur",
+          "glareDetected": true,
+          "glareHotspot": "center",
+          "blownOutPct": 3.7,
+          "hotspotBlownPct": 17.7,
+          "glareConcentrationRatio": 4.78,
+          "contrastStdDev": 96.6,
+          "midToneRatio": 0.47
+        },
+        "agentTrace": [
+          {
+            "step": "pixel_forensics_img_1",
+            "status": "ok",
+            "summary": "900×600 · sharpness=9.13 (mild_blur) · glare=YES (center, 17.7%)"
+          },
+          {
+            "step": "visionpsy_pass_1",
+            "status": "ok",
+            "latencyMs": 47247,
+            "summary": "Ran VisionPsy2-850M-q4_k_m-imat.gguf on 1 image(s) (http)"
+          },
+          {
+            "step": "autonomous_pass_2_glare_enhance",
+            "status": "confirmed_mismatch",
+            "latencyMs": 53064,
+            "summary": "Pass 1 failed CBN checksum (0110000009); contrast-sharpened Pass 2 confirmed digits remain invalid (0110000009) → locking STOP gate."
+          }
+        ],
+        "privacyAudit": {
+          "zeroPixelLeak": true,
+          "imageCountProcessedLocally": 1,
+          "imageBytesProcessedLocally": 52714,
+          "imageBytesSentToCloudLlms": 0,
+          "externalNetworkCalls": 0,
+          "externalNibssPayloadBytes": 0,
+          "summary": "100% air-gapped local execution: 51.5 KB processed locally by QVAC VisionPsy2, 0 bytes sent externally."
+        },
+        "rawExtraction": {
+          "store_name": "KANO SPICE HUB",
+          "accounts": [
+            {
+              "account_number": "0110000009",
+              "bank_name": "GTBank",
+              "account_name": "KANO SPICE HUB",
+              "legibility": "clear"
+            }
+          ],
+          "proxim_handles": [],
+          "amount": "12,000",
+          "currency": "NGN",
+          "image_quality": "mild_blur",
+          "ambiguity_notes": [
+            "digits are blurry",
+            "text is clear but digits hard to read",
+            "Pixel forensics detected blur (sharpness=9.13) + glare hotspot (center)."
+          ],
+          "confidence": "high"
+        }
+      },
+      "delta": "Autonomous Pass 2 triggered"
+    },
+    {
+      "id": "case_04_severe_motion_blur_unreadable",
+      "mode": "store_sign",
+      "expectedVerdict": "STOP_UNREADABLE",
+      "singleShot": {
+        "verdict": "STOP_UNREADABLE",
+        "passed": true,
+        "latencyMs": 50346,
+        "glareDetected": false,
+        "extractedAccounts": 0,
+        "extractedHandles": 0,
+        "rawExtraction": {
+          "store_name": "unknown",
+          "accounts": [],
+          "proxim_handles": [],
+          "amount": null,
+          "currency": "null",
+          "image_quality": "severe_blur",
+          "ambiguity_notes": [
+            "text is unreadable",
+            "no account numbers visible"
+          ],
+          "confidence": "low"
+        }
+      },
+      "agenticMultiPass": {
+        "verdict": "STOP_UNREADABLE",
+        "passed": true,
+        "passes": 1,
+        "latencyMs": 50346,
+        "glareDetected": false,
+        "extractedAccounts": 0,
+        "extractedHandles": 0,
+        "forensics": {
+          "available": true,
+          "width": 800,
+          "height": 540,
+          "byteSize": 3157,
+          "sharpnessScore": 0.89,
+          "blurLevel": "severe_blur",
+          "glareDetected": false,
+          "glareHotspot": null,
+          "blownOutPct": 0,
+          "hotspotBlownPct": 0,
+          "glareConcentrationRatio": 0,
+          "contrastStdDev": 22.6,
+          "midToneRatio": 0.456
+        },
+        "agentTrace": [
+          {
+            "step": "pixel_forensics_img_1",
+            "status": "ok",
+            "summary": "800×540 · sharpness=0.89 (severe_blur) · glare=no"
+          },
+          {
+            "step": "visionpsy_pass_1",
+            "status": "ok",
+            "latencyMs": 50346,
+            "summary": "Ran VisionPsy2-850M-q4_k_m-imat.gguf on 1 image(s) (http)"
+          }
+        ],
+        "privacyAudit": {
+          "zeroPixelLeak": true,
+          "imageCountProcessedLocally": 1,
+          "imageBytesProcessedLocally": 3157,
+          "imageBytesSentToCloudLlms": 0,
+          "externalNetworkCalls": 0,
+          "externalNibssPayloadBytes": 0,
+          "summary": "100% air-gapped local execution: 3.1 KB processed locally by QVAC VisionPsy2, 0 bytes sent externally."
+        },
+        "rawExtraction": {
+          "store_name": "unknown",
+          "accounts": [],
+          "proxim_handles": [],
+          "amount": null,
+          "currency": "null",
+          "image_quality": "severe_blur",
+          "ambiguity_notes": [
+            "text is unreadable",
+            "no account numbers visible"
+          ],
+          "confidence": "low"
+        }
+      },
+      "delta": "Identical verdict"
+    },
+    {
+      "id": "case_05_handwritten_invoice_crossed_out_total",
+      "mode": "invoice",
+      "expectedVerdict": "STOP_AMOUNT_MISMATCH",
+      "singleShot": {
+        "verdict": "STOP_UNREADABLE",
+        "passed": false,
+        "latencyMs": 93108,
+        "glareDetected": false,
+        "extractedAccounts": 0,
+        "extractedHandles": 0,
+        "rawExtraction": {
+          "document_type": "invoice",
+          "recipient_name": "ALHAJI MUSA WHOLESALE",
+          "recipient_account": null,
+          "recipient_bank": null,
+          "amount": "48,500",
+          "currency": "NGN",
+          "line_items": [
+            {
+              "description": "Rice 50kg (x1)",
+              "quantity": 50,
+              "unit_price": 0.7,
+              "line_total": 35
+            },
+            {
+              "description": "Groundnut Oil 5L (x2 @ 8,500)",
+              "quantity": 5,
+              "unit_price": 0.8,
+              "line_total": 17
+            }
+          ],
+          "reference": "INV#209",
+          "has_crossed_out_or_conflicting_totals": true,
+          "image_quality": "mild_blur",
+          "ambiguity_notes": [
+            "Crossed out total NGN 52,000 to NGN 48,500 (corrected)",
+            "amount discrepancy noted"
+          ],
+          "confidence": "high"
+        }
+      },
+      "agenticMultiPass": {
+        "verdict": "STOP_AMOUNT_MISMATCH",
+        "passed": true,
+        "passes": 2,
+        "latencyMs": 119146,
+        "glareDetected": false,
+        "extractedAccounts": 1,
+        "extractedHandles": 0,
+        "forensics": {
+          "available": true,
+          "width": 880,
+          "height": 760,
+          "byteSize": 45232,
+          "sharpnessScore": 34.23,
+          "blurLevel": "sharp",
+          "glareDetected": false,
+          "glareHotspot": null,
+          "blownOutPct": 7.9,
+          "hotspotBlownPct": 9.9,
+          "glareConcentrationRatio": 1.25,
+          "contrastStdDev": 26.3,
+          "midToneRatio": 0.055
+        },
+        "agentTrace": [
+          {
+            "step": "pixel_forensics_img_1",
+            "status": "ok",
+            "summary": "880×760 · sharpness=34.23 (sharp) · glare=no"
+          },
+          {
+            "step": "visionpsy_pass_1",
+            "status": "ok",
+            "latencyMs": 93108,
+            "summary": "Ran VisionPsy2-850M-q4_k_m-imat.gguf on 1 image(s) (http)"
+          },
+          {
+            "step": "autonomous_pass_2_footer_zoom",
+            "status": "recovered",
+            "latencyMs": 26038,
+            "crop": {
+              "left": 0,
+              "top": 395,
+              "width": 880,
+              "height": 365
+            },
+            "summary": "Pass 1 invoice missed bank account — cropping & sharpening bottom 48% footer strip → RECOVERED footer payment details!"
+          }
+        ],
+        "privacyAudit": {
+          "zeroPixelLeak": true,
+          "imageCountProcessedLocally": 1,
+          "imageBytesProcessedLocally": 83790,
+          "imageBytesSentToCloudLlms": 0,
+          "externalNetworkCalls": 0,
+          "externalNibssPayloadBytes": 0,
+          "summary": "100% air-gapped local execution: 81.8 KB processed locally by QVAC VisionPsy2, 0 bytes sent externally."
+        },
+        "rawExtraction": {
+          "document_type": "invoice",
+          "recipient_name": "ALHAJI MUSA WHOLESALE",
+          "recipient_account": "8175802032",
+          "recipient_bank": "OPay",
+          "amount": "48,500",
+          "currency": "NGN",
+          "line_items": [
+            {
+              "description": "Rice 50kg (x1)",
+              "quantity": 50,
+              "unit_price": 0.7,
+              "line_total": 35
+            },
+            {
+              "description": "Groundnut Oil 5L (x2 @ 8,500)",
+              "quantity": 5,
+              "unit_price": 0.8,
+              "line_total": 17
+            }
+          ],
+          "reference": "INV#209",
+          "has_crossed_out_or_conflicting_totals": true,
+          "image_quality": "mild_blur",
+          "ambiguity_notes": [
+            "Crossed out total NGN 52,000 to NGN 48,500 (corrected)",
+            "amount discrepancy noted"
+          ],
+          "confidence": "high"
+        }
+      },
+      "delta": "Verdict fixed (STOP_UNREADABLE → STOP_AMOUNT_MISMATCH); Recovered footer account (+1); Autonomous Pass 2 triggered"
+    },
+    {
+      "id": "case_06_glared_kyc_id_missing_expiry",
+      "mode": "kyc_precheck",
+      "expectedVerdict": "STOP_RETAKE_DOCUMENT",
+      "singleShot": {
+        "verdict": "STOP_RETAKE_DOCUMENT",
+        "passed": true,
+        "latencyMs": 59476,
+        "glareDetected": false,
+        "extractedAccounts": 0,
+        "extractedHandles": 0,
+        "rawExtraction": {
+          "document_type_detected": "national_id",
+          "side_detected": "front",
+          "blur_level": "mild_blur",
+          "glare_detected": false,
+          "cropped_edges": false,
+          "face_visible": true,
+          "full_name_readable": true,
+          "id_number_readable": true,
+          "expiry_date_visible": true,
+          "expiry_date": "2023-03-30",
+          "issues": [],
+          "confidence": "high"
+        }
+      },
+      "agenticMultiPass": {
+        "verdict": "STOP_RETAKE_DOCUMENT",
+        "passed": true,
+        "passes": 1,
+        "latencyMs": 59476,
+        "glareDetected": true,
+        "extractedAccounts": 0,
+        "extractedHandles": 0,
+        "forensics": {
+          "available": true,
+          "width": 920,
+          "height": 580,
+          "byteSize": 22495,
+          "sharpnessScore": 34.93,
+          "blurLevel": "sharp",
+          "glareDetected": true,
+          "glareHotspot": "bottom-right",
+          "blownOutPct": 13.41,
+          "hotspotBlownPct": 40.1,
+          "glareConcentrationRatio": 2.99,
+          "contrastStdDev": 86.8,
+          "midToneRatio": 0.496
+        },
+        "agentTrace": [
+          {
+            "step": "pixel_forensics_img_1",
+            "status": "ok",
+            "summary": "920×580 · sharpness=34.93 (sharp) · glare=YES (bottom-right, 40.1%)"
+          },
+          {
+            "step": "visionpsy_pass_1",
+            "status": "ok",
+            "latencyMs": 59476,
+            "summary": "Ran VisionPsy2-850M-q4_k_m-imat.gguf on 1 image(s) (http)"
+          },
+          {
+            "step": "neuro_symbolic_forensics_override",
+            "status": "overrode_vlm",
+            "summary": "Overrode VisionPsy2 glare_detected=false using local pixel glare sensor (bottom-right, 40.1% saturation)."
+          }
+        ],
+        "privacyAudit": {
+          "zeroPixelLeak": true,
+          "imageCountProcessedLocally": 1,
+          "imageBytesProcessedLocally": 22495,
+          "imageBytesSentToCloudLlms": 0,
+          "externalNetworkCalls": 0,
+          "externalNibssPayloadBytes": 0,
+          "summary": "100% air-gapped local execution: 22.0 KB processed locally by QVAC VisionPsy2, 0 bytes sent externally."
+        },
+        "rawExtraction": {
+          "document_type_detected": "national_id",
+          "side_detected": "front",
+          "blur_level": "mild_blur",
+          "glare_detected": true,
+          "cropped_edges": false,
+          "face_visible": true,
+          "full_name_readable": true,
+          "id_number_readable": true,
+          "expiry_date_visible": true,
+          "expiry_date": "2023-03-30",
+          "issues": [
+            "Pixel forensics override: localized flash glare (40.1% blown out) detected in bottom-right quadrant even though VLM missed it."
+          ],
+          "confidence": "high",
+          "ready_for_submission": false
+        }
+      },
+      "delta": "Pixel sensor caught missed flash glare"
+    },
+    {
+      "id": "case_07_fake_alert_receipt",
+      "mode": "receipt_audit",
+      "expectedVerdict": "STOP_SUSPECTED_FAKE_ALERT",
+      "singleShot": {
+        "verdict": "STOP_SUSPECTED_FAKE_ALERT",
+        "passed": true,
+        "latencyMs": 95830,
+        "glareDetected": false,
+        "extractedAccounts": 0,
+        "extractedHandles": 0,
+        "rawExtraction": {
+          "bank_or_app": "OPay Digital Bank",
+          "claimed_amount": "250,000.00",
+          "currency": "NGN",
+          "recipient_name": "MAMA TITI PHARMACY",
+          "recipient_account": "8175802032",
+          "sender_name": "JOHN DOE",
+          "reference": "FAKE-0000000000",
+          "status_text": "Pending clearing",
+          "tamper_signals": [
+            "mismatched font weight on amount",
+            "impossible date format"
+          ],
+          "suspected_fake": true,
+          "risk_level": "high",
+          "confidence": "medium"
+        }
+      },
+      "agenticMultiPass": {
+        "verdict": "STOP_SUSPECTED_FAKE_ALERT",
+        "passed": true,
+        "passes": 1,
+        "latencyMs": 95830,
+        "glareDetected": false,
+        "extractedAccounts": 0,
+        "extractedHandles": 0,
+        "forensics": {
+          "available": true,
+          "width": 640,
+          "height": 960,
+          "byteSize": 38228,
+          "sharpnessScore": 41.77,
+          "blurLevel": "sharp",
+          "glareDetected": false,
+          "glareHotspot": null,
+          "blownOutPct": 58.43,
+          "hotspotBlownPct": 87.2,
+          "glareConcentrationRatio": 1.49,
+          "contrastStdDev": 61.8,
+          "midToneRatio": 0.159
+        },
+        "agentTrace": [
+          {
+            "step": "pixel_forensics_img_1",
+            "status": "ok",
+            "summary": "640×960 · sharpness=41.77 (sharp) · glare=no"
+          },
+          {
+            "step": "visionpsy_pass_1",
+            "status": "ok",
+            "latencyMs": 95830,
+            "summary": "Ran VisionPsy2-850M-q4_k_m-imat.gguf on 1 image(s) (http)"
+          }
+        ],
+        "privacyAudit": {
+          "zeroPixelLeak": true,
+          "imageCountProcessedLocally": 1,
+          "imageBytesProcessedLocally": 38228,
+          "imageBytesSentToCloudLlms": 0,
+          "externalNetworkCalls": 0,
+          "externalNibssPayloadBytes": 0,
+          "summary": "100% air-gapped local execution: 37.3 KB processed locally by QVAC VisionPsy2, 0 bytes sent externally."
+        },
+        "rawExtraction": {
+          "bank_or_app": "OPay Digital Bank",
+          "claimed_amount": "250,000.00",
+          "currency": "NGN",
+          "recipient_name": "MAMA TITI PHARMACY",
+          "recipient_account": "8175802032",
+          "sender_name": "JOHN DOE",
+          "reference": "FAKE-0000000000",
+          "status_text": "Pending clearing",
+          "tamper_signals": [
+            "mismatched font weight on amount",
+            "impossible date format"
+          ],
+          "suspected_fake": true,
+          "risk_level": "high",
+          "confidence": "medium"
+        }
+      },
+      "delta": "Identical verdict"
+    },
+    {
+      "id": "case_08_multi_image_kyc_front_back",
+      "mode": "kyc_front_back",
+      "expectedVerdict": "READY_TO_UPLOAD",
+      "singleShot": {
+        "verdict": "READY_TO_UPLOAD",
+        "passed": true,
+        "latencyMs": 14932,
+        "glareDetected": false,
+        "extractedAccounts": 0,
+        "extractedHandles": 0,
+        "rawExtraction": {
+          "document_type_detected": "national_id",
+          "both_sides_present": true,
+          "sides_belong_to_same_document": true,
+          "front_face_visible": true,
+          "back_security_or_mrz_visible": true,
+          "full_name_detected": "SAMPLE, ADA OKAFOR",
+          "id_number_front": "DEMO-9842-1103",
+          "id_number_back": "DEMO-9842-1103",
+          "id_numbers_consistent": true,
+          "expiry_date_visible": true,
+          "expiry_date": "2029-11-30",
+          "blur_level": "sharp",
+          "glare_detected": false,
+          "issues": [],
+          "confidence": "high"
+        }
+      },
+      "agenticMultiPass": {
+        "verdict": "READY_TO_UPLOAD",
+        "passed": true,
+        "passes": 1,
+        "latencyMs": 14932,
+        "glareDetected": false,
+        "extractedAccounts": 0,
+        "extractedHandles": 0,
+        "forensics": [
+          {
+            "available": true,
+            "width": 920,
+            "height": 580,
+            "byteSize": 40079,
+            "sharpnessScore": 51.25,
+            "blurLevel": "sharp",
+            "glareDetected": false,
+            "glareHotspot": null,
+            "blownOutPct": 3.18,
+            "hotspotBlownPct": 9.3,
+            "glareConcentrationRatio": 2.93,
+            "contrastStdDev": 96,
+            "midToneRatio": 0.493
+          },
+          {
+            "available": true,
+            "width": 920,
+            "height": 580,
+            "byteSize": 58383,
+            "sharpnessScore": 71.24,
+            "blurLevel": "sharp",
+            "glareDetected": false,
+            "glareHotspot": null,
+            "blownOutPct": 45.07,
+            "hotspotBlownPct": 70.8,
+            "glareConcentrationRatio": 1.57,
+            "contrastStdDev": 102.7,
+            "midToneRatio": 0.39
+          }
+        ],
+        "agentTrace": [
+          {
+            "step": "pixel_forensics_img_1",
+            "status": "ok",
+            "summary": "920×580 · sharpness=51.25 (sharp) · glare=no"
+          },
+          {
+            "step": "pixel_forensics_img_2",
+            "status": "ok",
+            "summary": "920×580 · sharpness=71.24 (sharp) · glare=no"
+          },
+          {
+            "step": "visionpsy_pass_1",
+            "status": "ok",
+            "latencyMs": 14932,
+            "summary": "Ran VisionPsy2-850M-q4_k_m-imat.gguf on 2 image(s) (http)"
+          }
+        ],
+        "privacyAudit": {
+          "zeroPixelLeak": true,
+          "imageCountProcessedLocally": 2,
+          "imageBytesProcessedLocally": 98462,
+          "imageBytesSentToCloudLlms": 0,
+          "externalNetworkCalls": 0,
+          "externalNibssPayloadBytes": 0,
+          "summary": "100% air-gapped local execution: 96.2 KB processed locally by QVAC VisionPsy2, 0 bytes sent externally."
+        },
+        "rawExtraction": {
+          "document_type_detected": "national_id",
+          "both_sides_present": true,
+          "sides_belong_to_same_document": true,
+          "front_face_visible": true,
+          "back_security_or_mrz_visible": true,
+          "full_name_detected": "SAMPLE, ADA OKAFOR",
+          "id_number_front": "DEMO-9842-1103",
+          "id_number_back": "DEMO-9842-1103",
+          "id_numbers_consistent": true,
+          "expiry_date_visible": true,
+          "expiry_date": "2029-11-30",
+          "blur_level": "sharp",
+          "glare_detected": false,
+          "issues": [],
+          "confidence": "high"
+        }
+      },
+      "delta": "Native 2-image cross-check verified consistent (0 cloud bytes)"
+    }
+  ]
+}

@@ -358,6 +358,191 @@ async function generateAll() {
     await saveCanvasJpg(c, "06_glared_kyc_id.jpg", { blur: 1.1, quality: 78 });
   }
 
+  // ── 7. Anti-Scam "Fake Bank Alert" Forged Mobile Transfer Receipt ──────────
+  {
+    const c = createCanvas(640, 960);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#f3f4f6";
+    ctx.fillRect(0, 0, 640, 960);
+
+    // Deliberately cropped phone status bar + mismatched header
+    ctx.fillStyle = "#065f46";
+    ctx.fillRect(0, 0, 640, 128);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 30px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("OPay Transfer Receipt", 320, 74);
+
+    // Card
+    drawRoundedRect(ctx, 36, 152, 568, 760, 22);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.strokeStyle = "#e5e7eb";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Suspiciously pasted/patched amount rectangle (different off-white tint & wrong font!)
+    ctx.fillStyle = "#eef2ff";
+    ctx.fillRect(110, 196, 420, 86);
+    ctx.fillStyle = "#111827";
+    ctx.font = "italic bold 50px Times New Roman";
+    ctx.textAlign = "center";
+    ctx.fillText("NGN 250,000.00", 332, 256);
+
+    // Misaligned status pill with conflicting text
+    drawRoundedRect(ctx, 200, 304, 240, 44, 22);
+    ctx.fillStyle = "#dcfce7";
+    ctx.fill();
+    ctx.fillStyle = "#15803d";
+    ctx.font = "bold 22px Courier New";
+    ctx.fillText("Successful*", 320, 333);
+
+    // Receipt fields (with obvious fake session ID & mismatched font on recipient)
+    const lines = [
+      ["Recipient", "MAMA TITI PHARMACY", "bold 23px Comic Sans MS"],
+      ["Bank", "OPay Digital Bank", "bold 21px Arial"],
+      ["Account Number", "8175802032", "bold 22px Courier New"],
+      ["Sender", "JOHN DOE", "bold 21px Arial"],
+      ["Date", "2026-02-31 25:61 PM", "bold 21px Arial"],
+      ["Session ID", "FAKE-0000000000", "bold 20px Courier New"],
+      ["Status Note", "Pending clearing", "bold 20px Arial"],
+    ];
+    lines.forEach(([label, val, font], i) => {
+      const y = 412 + i * 64;
+      ctx.strokeStyle = "#f1f5f9";
+      ctx.beginPath();
+      ctx.moveTo(68, y + 18);
+      ctx.lineTo(572, y + 18);
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#6b7280";
+      ctx.font = "20px Arial";
+      ctx.fillText(label, 72, y);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#111827";
+      ctx.font = font;
+      ctx.fillText(val, 568, y);
+    });
+
+    // Subtle fake alert generator watermark at bottom corner
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(185, 28, 28, 0.55)";
+    ctx.font = "bold 18px Courier New";
+    ctx.fillText("ALERT-GEN DEMO WATERMARK · NOT REAL", 320, 886);
+
+    await saveCanvasJpg(c, "07_fake_alert_receipt.jpg", { quality: 84 });
+  }
+
+  // ── 8a & 8b. Multi-Image Native KYC Front + Back Pair (Sharp, Consistent) ──
+  {
+    // FRONT
+    const cf = createCanvas(920, 580);
+    const ctx = cf.getContext("2d");
+    ctx.fillStyle = "#1f2937";
+    ctx.fillRect(0, 0, 920, 580);
+    drawRoundedRect(ctx, 70, 55, 780, 470, 26);
+    ctx.fillStyle = "#ecfdf5";
+    ctx.fill();
+    ctx.strokeStyle = "#065f46";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    drawRoundedRect(ctx, 70, 55, 780, 88, 26);
+    ctx.fillStyle = "#065f46";
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 23px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("REPUBLIC OF DEMO · NATIONAL IDENTITY CARD (FRONT)", 460, 108);
+
+    drawRoundedRect(ctx, 110, 175, 190, 240, 12);
+    ctx.fillStyle = "#d1fae5";
+    ctx.fill();
+    ctx.fillStyle = "#047857";
+    ctx.beginPath();
+    ctx.arc(205, 255, 45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(205, 365, 68, 52, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#4b5563";
+    ctx.font = "bold 18px Arial";
+    ctx.fillText("SURNAME / GIVEN NAMES", 340, 200);
+    ctx.fillStyle = "#111827";
+    ctx.font = "bold 30px Arial";
+    ctx.fillText("SAMPLE, ADA OKAFOR", 340, 236);
+
+    ctx.fillStyle = "#4b5563";
+    ctx.font = "bold 18px Arial";
+    ctx.fillText("ID NUMBER", 340, 290);
+    ctx.fillStyle = "#111827";
+    ctx.font = "bold 28px Courier New";
+    ctx.fillText("DEMO-9842-1103", 340, 326);
+
+    ctx.fillStyle = "#4b5563";
+    ctx.font = "bold 18px Arial";
+    ctx.fillText("DATE OF BIRTH", 340, 382);
+    ctx.fillStyle = "#111827";
+    ctx.font = "bold 26px Courier New";
+    ctx.fillText("1994-05-14", 340, 416);
+
+    ctx.fillStyle = "#4b5563";
+    ctx.font = "bold 18px Arial";
+    ctx.fillText("DATE OF EXPIRY", 590, 382);
+    ctx.fillStyle = "#111827";
+    ctx.font = "bold 26px Courier New";
+    ctx.fillText("2029-11-30", 590, 416);
+
+    await saveCanvasJpg(cf, "08a_kyc_front.jpg", { quality: 92 });
+
+    // BACK
+    const cb = createCanvas(920, 580);
+    const bctx = cb.getContext("2d");
+    bctx.fillStyle = "#1f2937";
+    bctx.fillRect(0, 0, 920, 580);
+    drawRoundedRect(bctx, 70, 55, 780, 470, 26);
+    bctx.fillStyle = "#f0fdf4";
+    bctx.fill();
+    bctx.strokeStyle = "#065f46";
+    bctx.lineWidth = 4;
+    bctx.stroke();
+
+    // Magnetic stripe / security bar
+    bctx.fillStyle = "#111827";
+    bctx.fillRect(72, 105, 776, 56);
+
+    bctx.fillStyle = "#065f46";
+    bctx.font = "bold 22px Arial";
+    bctx.textAlign = "left";
+    bctx.fillText("BACK SIDE · SECURITY & MACHINE READABLE ZONE", 110, 206);
+
+    bctx.fillStyle = "#374151";
+    bctx.font = "bold 20px Arial";
+    bctx.fillText("CARD HOLDER: SAMPLE, ADA OKAFOR", 110, 250);
+    bctx.fillText("ID NUMBER: DEMO-9842-1103   |   EXPIRES: 2029-11-30", 110, 286);
+    bctx.fillText("ISSUING AUTHORITY: DEMO IDENTITY COMMISSION", 110, 322);
+
+    // ICAO-style 3-line MRZ block
+    drawRoundedRect(bctx, 100, 360, 720, 134, 12);
+    bctx.fillStyle = "#ffffff";
+    bctx.fill();
+    bctx.strokeStyle = "#cbd5e1";
+    bctx.lineWidth = 2;
+    bctx.stroke();
+
+    bctx.fillStyle = "#111827";
+    bctx.font = "bold 27px Courier New";
+    bctx.fillText("IDDEMDEMO98421103<<<<<<<<<<<<<", 122, 405);
+    bctx.fillText("9405142F2911304DEM<<<<<<<<<<<6", 122, 442);
+    bctx.fillText("SAMPLE<<ADA<OKAFOR<<<<<<<<<<<<", 122, 479);
+
+    await saveCanvasJpg(cb, "08b_kyc_back.jpg", { quality: 92 });
+  }
+
   const manifest = [
     { file: "01_sharp_opay_placard.jpg", mode: "store_sign", label: "1. Sharp OPay Counter Placard" },
     { file: "02_multi_bank_board.jpg", mode: "store_sign", label: "2. Multi-Bank Wall Board (3 Banks + @handle)" },
@@ -365,9 +550,11 @@ async function generateAll() {
     { file: "04_severe_blur.jpg", mode: "store_sign", label: "4. Severely Motion-Blurred Night Sign" },
     { file: "05_handwritten_invoice.jpg", mode: "invoice", label: "5. Handwritten Invoice (Crossed-Out Total)" },
     { file: "06_glared_kyc_id.jpg", mode: "kyc_precheck", label: "6. Glared Sample ID (Hidden Expiry Date)" },
+    { file: "07_fake_alert_receipt.jpg", mode: "receipt_audit", label: "7. Anti-Scam Fake Bank Alert Receipt" },
+    { file: "08a_kyc_front.jpg", secondaryFile: "08b_kyc_back.jpg", mode: "kyc_front_back", label: "8. Multi-Image Front + Back KYC Pair (2 Images)" },
   ];
   fs.writeFileSync(path.join(OUT_DIR, "manifest.json"), JSON.stringify(manifest, null, 2));
-  console.log(`✅ Generated ${manifest.length} Track 01 fixture images in ${OUT_DIR}`);
+  console.log(`✅ Generated ${manifest.length} Track 01 fixture scenarios in ${OUT_DIR}`);
 }
 
 generateAll().catch((err) => {

@@ -1,9 +1,18 @@
 import { describe, test, before } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { verifyCbnNubanChecksum, sanitizeAccountCandidate, evaluateStopBeforePay } from "../src/stop_before_pay.js";
 import { extractJsonFromModelOutput } from "../src/visionpsy_client.js";
+import { analyzeImageForensics } from "../src/pixel_forensics.js";
+import { runAgentPipeline } from "../src/agent_pipeline.js";
+import { parseVoicePaymentIntent, bindVoiceIntentToHolders } from "../src/transcribepsy_client.js";
 import { createServer } from "../src/server.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const FIXTURES_DIR = path.resolve(__dirname, "../eval/fixtures");
 
 // Keep unit tests fast & offline-deterministic (live NIBSS runs by default in Playground & eval:live)
 before(() => {
@@ -262,5 +271,226 @@ describe("Proxim Lens · QVAC VisionPsy2 & Stop-Before-Pay Guard", () => {
     } finally {
       appSrv.close();
     }
+  });
+
+  test("8. Local Pixel Forensics accurately classifies sharp, mild blur, severe blur, and localized specular flash glare on real fixture JPEGs", async () => {
+    const f01 = await analyzeImageForensics(fs.readFileSync(path.join(FIXTURES_DIR, "01_sharp_opay_placard.jpg")));
+    const f03 = await analyzeImageForensics(fs.readFileSync(path.join(FIXTURES_DIR, "03_blurry_gtbank_glare.jpg")));
+    const f04 = await analyzeImageForensics(fs.readFileSync(path.join(FIXTURES_DIR, "04_severe_blur.jpg")));
+    const f06 = await analyzeImageForensics(fs.readFileSync(path.join(FIXTURES_DIR, "06_glared_kyc_id.jpg")));
+    const f08a = await analyzeImageForensics(fs.readFileSync(path.join(FIXTURES_DIR, "08a_kyc_front.jpg")));
+
+    assert.equal(f01.available, true);
+    assert.equal(f01.blurLevel, "sharp");
+    assert.equal(f01.glareDetected, false);
+
+    assert.equal(f03.blurLevel, "mild_blur");
+    assert.equal(f03.glareDetected, true);
+
+    assert.equal(f04.blurLevel, "severe_blur");
+    assert.equal(f04.glareDetected, false);
+
+    assert.equal(f06.glareDetected, true);
+    assert.equal(f06.glareHotspot, "bottom-right");
+
+    assert.equal(f08a.blurLevel, "sharp");
+    assert.equal(f08a.glareDetected, false);
+  });
+
+  test("9. Autonomous Multi-Pass Footer Zoom recovers missed invoice bank account and upgrades verdict from STOP_UNREADABLE to STOP_AMOUNT_MISMATCH", async () => {
+    const invoiceBuf = fs.readFileSync(path.join(FIXTURES_DIR, "05_handwritten_invoice.jpg"));
+    let callNum = 0;
+    const mockRunner = async ({ mode }) => {
+      callNum += 1;
+      if (callNum === 1) {
+        assert.equal(mode, "invoice");
+        // Simulates real single-shot 850M failure: catches crossed-out totals but drops bottom account
+        return {
+          runtime: "mock",
+          model: "VisionPsy2-850M",
+          latencyMs: 1200,
+          parsed: {
+            document_type: "handwritten_bill",
+            recipient_name: "ALHAJI MUSA WHOLESALE",
+            recipient_account: null,
+            recipient_bank: null,
+            amount: 48500,
+            currency: "NGN",
+            line_items: [
+              { description: "Rice 50kg", quantity: 1, unit_price: 35000, line_total: 35000 },
+              { description: "Groundnut Oil 5L", quantity: 2, unit_price: 8500, line_total: 17000 },
+            ],
+            has_crossed_out_or_conflicting_totals: true,
+            image_quality: "sharp",
+            confidence: "medium",
+            unreadable: false,
+          },
+        };
+      }
+      assert.equal(mode, "footer_zoom");
+      return {
+        runtime: "mock",
+        model: "VisionPsy2-850M",
+        latencyMs: 600,
+        parsed: {
+          accounts: [{ account_number: "8175802032", bank_name: "OPay", account_name: "ALHAJI MUSA WHOLESALE", legibility: "clear" }],
+          proxim_handles: [],
+          unreadable: false,
+        },
+      };
+    };
+
+    const single = await runAgentPipeline({
+      mode: "invoice",
+      images: [{ buffer: invoiceBuf, mimeType: "image/jpeg" }],
+      multiPass: false,
+      vlmRunner: async () => ({
+        runtime: "mock",
+        model: "VisionPsy2-850M",
+        latencyMs: 1200,
+        parsed: { recipient_account: null, amount: 48500, has_crossed_out_or_conflicting_totals: true, unreadable: false },
+      }),
+    });
+    assert.equal(single.decision.verdict, "STOP_UNREADABLE");
+
+    const multi = await runAgentPipeline({
+      mode: "invoice",
+      images: [{ buffer: invoiceBuf, mimeType: "image/jpeg" }],
+      multiPass: true,
+      vlmRunner: mockRunner,
+    });
+    assert.equal(callNum, 2);
+    assert.equal(multi.vision.passes, 2);
+    assert.equal(multi.rawExtraction.recipient_account, "8175802032");
+    assert.equal(multi.decision.verdict, "STOP_AMOUNT_MISMATCH");
+    assert.equal(multi.privacyAudit.imageBytesSentToCloudLlms, 0);
+  });
+
+  test("10. Neuro-Symbolic Pixel Forensics overrides overconfident VisionPsy2 glare_detected=false on glared KYC ID", async () => {
+    const idBuf = fs.readFileSync(path.join(FIXTURES_DIR, "06_glared_kyc_id.jpg"));
+    const out = await runAgentPipeline({
+      mode: "kyc_precheck",
+      images: [{ buffer: idBuf, mimeType: "image/jpeg" }],
+      multiPass: true,
+      options: { requireExpiryDate: true },
+      vlmRunner: async () => ({
+        runtime: "mock",
+        model: "VisionPsy2-850M",
+        latencyMs: 1000,
+        // Simulates exact real 850M hallucination: glare_detected=false + ready_for_submission=true + future expiry
+        parsed: {
+          document_type_detected: "national_id",
+          side_detected: "front",
+          blur_level: "sharp",
+          glare_detected: false,
+          cropped_edges: false,
+          expiry_date_visible: true,
+          expiry_date: "2029-03-30",
+          issues: [],
+          confidence: "high",
+          ready_for_submission: true,
+        },
+      }),
+    });
+
+    assert.equal(out.rawExtraction.glare_detected, true);
+    assert.equal(out.decision.verdict, "STOP_RETAKE_DOCUMENT");
+    assert.ok(out.agentTrace.some((t) => t.step === "neuro_symbolic_forensics_override"));
+    assert.equal(out.privacyAudit.imageBytesSentToCloudLlms, 0);
+    assert.equal(out.privacyAudit.externalNetworkCalls, 0);
+  });
+
+  test("11. Native Multi-Image Reasoning (/api/analyze sends 2 image_url blocks BEFORE text prompt for kyc_front_back & receipt_audit)", async () => {
+    let seenReq = null;
+    const mockVlm = http.createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => { body += c; });
+      req.on("end", () => {
+        seenReq = JSON.parse(body);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+          model: "qvac/VisionPsy2-850M",
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                document_type_detected: "national_id",
+                both_sides_present: true,
+                sides_belong_to_same_document: true,
+                full_name_detected: "SAMPLE, ADA OKAFOR",
+                id_number_front: "DEMO-9842-1103",
+                id_number_back: "DEMO-9842-1103",
+                id_numbers_consistent: true,
+                expiry_date_visible: true,
+                expiry_date: "2029-11-30",
+                blur_level: "sharp",
+                glare_detected: false,
+                issues: [],
+                confidence: "high",
+                ready_for_submission: true,
+              }),
+            },
+          }],
+        }));
+      });
+    });
+
+    await new Promise((r) => mockVlm.listen(0, "127.0.0.1", r));
+    const prevBase = process.env.VISIONPSY_BASE_URL;
+    process.env.VISIONPSY_BASE_URL = `http://127.0.0.1:${mockVlm.address().port}/v1`;
+    const appSrv = createServer();
+    await new Promise((r) => appSrv.listen(0, "127.0.0.1", r));
+
+    try {
+      const resp = await fetch(`http://127.0.0.1:${appSrv.address().port}/api/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "kyc_front_back",
+          fixtureFile: "08a_kyc_front.jpg",
+          secondaryFixtureFile: "08b_kyc_back.jpg",
+          requireExpiryDate: true,
+        }),
+      });
+      const json = await resp.json();
+      assert.equal(resp.status, 200);
+      assert.equal(json.decision.verdict, "READY_TO_UPLOAD");
+      assert.equal(json.vision.imageCount, 2);
+      assert.equal(seenReq.messages[0].content.length, 3);
+      assert.equal(seenReq.messages[0].content[0].type, "image_url");
+      assert.equal(seenReq.messages[0].content[1].type, "image_url");
+      assert.equal(seenReq.messages[0].content[2].type, "text");
+      assert.equal(json.privacyAudit.imageBytesSentToCloudLlms, 0);
+    } finally {
+      if (prevBase === undefined) delete process.env.VISIONPSY_BASE_URL;
+      else process.env.VISIONPSY_BASE_URL = prevBase;
+      appSrv.close();
+      mockVlm.close();
+    }
+  });
+
+  test("12. QVAC TranscribePsy2 Voice-to-Payment Intent parser & holder binder selects exact bank and pre-fills amount/narration", () => {
+    const intent = parseVoicePaymentIntent("Pay 5,000 naira to the Flutterwave account for lunch");
+    assert.equal(intent.amountNgn, 5000);
+    assert.equal(intent.bankHint, "Flutterwave MFB");
+    assert.equal(intent.bankNipCode, "090567");
+    assert.equal(intent.narration, "lunch");
+
+    const kIntent = parseVoicePaymentIntent("Send 2.5k to OPay for pharmacy");
+    assert.equal(kIntent.amountNgn, 2500);
+    assert.equal(kIntent.bankHint, "OPay");
+    assert.equal(kIntent.narration, "pharmacy");
+
+    const bound = bindVoiceIntentToHolders(intent, [
+      {
+        accountNumber: "9987939447",
+        resolvedMatches: [
+          { bankName: "PAYSTACK-TITAN", bankCode: "100039", accountNumber: "9987939447", accountName: "PAYSTACK CHECKOUT" },
+          { bankName: "Flutterwave MFB", bankCode: "090567", accountNumber: "9987939447", accountName: "Igboze Iboh Igboze" },
+        ],
+      },
+    ]);
+    assert.equal(bound.autoSelected, true);
+    assert.equal(bound.matchedHolder.accountName, "Igboze Iboh Igboze");
+    assert.equal(bound.matchedHolder.bankCode, "090567");
   });
 });

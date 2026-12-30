@@ -28,5 +28,16 @@
     "file": "06_glared_kyc_id.jpg",
     "mode": "kyc_precheck",
     "label": "6. Glared Sample ID (Hidden Expiry Date)"
+  },
+  {
+    "file": "07_fake_alert_receipt.jpg",
+    "mode": "receipt_audit",
+    "label": "7. Anti-Scam Fake Bank Alert Receipt"
+  },
+  {
+    "file": "08a_kyc_front.jpg",
+    "secondaryFile": "08b_kyc_back.jpg",
+    "mode": "kyc_front_back",
+    "label": "8. Multi-Image Front + Back KYC Pair (2 Images)"
   }
 ]

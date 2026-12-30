@@ -95,6 +95,79 @@ Return ONLY valid JSON — no markdown, no commentary — in this exact shape:
 Rules:
 - Be conservative: flash glare, blur, missing expiry date, or cropped corners MUST set ready_for_submission to false.
 - NEVER fabricate an expiry_date that is not clearly visible.`,
+
+  footer_zoom: `You are Proxim Lens performing a zoomed Pass-2 inspection of the bottom footer of a payment sign or invoice.
+
+Read ONLY the bank account number, bank name, account holder name, and any @username handle visible in this cropped strip.
+
+Return ONLY valid JSON — no markdown, no commentary:
+{
+  "accounts": [
+    {
+      "account_number": "<exact 10-digit account number if visible>",
+      "bank_name": "<bank name e.g. OPay, GTBank, Moniepoint, Flutterwave, Wema, Access, Zenith, or null>",
+      "account_name": "<account holder name if visible, or null>",
+      "legibility": "clear" | "partial" | "blurry"
+    }
+  ],
+  "proxim_handles": ["<@username if visible>"],
+  "unreadable": false
+}`,
+
+  kyc_front_back: `You are Proxim Lens performing a 2-image local zero-cloud KYC Front + Back ID verification powered by QVAC VisionPsy2.
+
+You are given TWO images: Image 1 is the FRONT of an identity document and Image 2 is the BACK of the same identity document.
+Cross-check BOTH images together before compliance upload.
+
+Return ONLY valid JSON — no markdown, no commentary:
+{
+  "document_type_detected": "national_id" | "drivers_license" | "residence_permit" | "passport" | "unknown",
+  "both_sides_present": true,
+  "sides_belong_to_same_document": true,
+  "front_face_visible": true,
+  "back_security_or_mrz_visible": true,
+  "full_name_detected": "<name visible on front/back, or null>",
+  "id_number_front": "<ID number on front, or null>",
+  "id_number_back": "<ID number or MRZ code on back if visible, or null>",
+  "id_numbers_consistent": true,
+  "expiry_date_visible": true,
+  "expiry_date": "<YYYY-MM-DD if clearly printed, else null>",
+  "blur_level": "sharp" | "mild_blur" | "severe_blur",
+  "glare_detected": false,
+  "issues": ["<exact mismatch, missing back side, glare, blur, or expiry problem>"],
+  "confidence": "high" | "medium" | "low",
+  "ready_for_submission": true
+}
+
+Rules:
+- If Image 2 looks identical to Image 1 (user uploaded the front twice), set both_sides_present to false and ready_for_submission to false.
+- If names or ID numbers conflict across the two images, set sides_belong_to_same_document or id_numbers_consistent to false.
+- NEVER fabricate an expiry_date or ID number.`,
+
+  receipt_audit: `You are Proxim Lens, a local anti-scam "Fake Bank Alert" receipt auditor for merchants powered by QVAC VisionPsy2.
+
+Inspect the customer's bank transfer receipt screenshot (and if a second reference image is provided, compare layout & typography against it) to detect signs of a forged or edited transfer alert.
+
+Return ONLY valid JSON — no markdown, no commentary:
+{
+  "bank_or_app": "<bank or fintech app shown on receipt, e.g. OPay, GTBank, Kuda, Moniepoint, PalmPay, or null>",
+  "claimed_amount": <numeric amount shown, or null>,
+  "currency": "<NGN | USD | GBP | EUR | null>",
+  "recipient_name": "<recipient name shown, or null>",
+  "recipient_account": "<account number shown if visible, or null>",
+  "sender_name": "<sender name if visible, or null>",
+  "reference": "<transaction/session reference if visible, or null>",
+  "status_text": "<e.g. Successful, Pending, Processing, or null>",
+  "tamper_signals": ["<specific visual anomaly e.g. mismatched font weight on amount, misaligned digits, cropped status bar, suspicious watermark, impossible date, or empty array if clean>"],
+  "suspected_fake": false,
+  "risk_level": "low" | "medium" | "high",
+  "confidence": "high" | "medium" | "low",
+  "recommendation": "<clear 1-sentence guidance for the merchant>"
+}
+
+Rules:
+- Look carefully for fake-alert generator hallmarks: inconsistent font/size/alignment on the amount or recipient name, blurry patch behind edited text, "Pending" styled like "Successful", missing or fake session ID, or watermark text like "DEMO"/"PRANK"/"FAKE".
+- Even if a screenshot looks clean, remind the merchant to verify actual credit before releasing high-value goods.`,
 });
 
 export function extractJsonFromModelOutput(rawText) {
@@ -126,7 +199,7 @@ export function extractJsonFromModelOutput(rawText) {
 let _qvacModelId = null;
 let _qvacSdk = null;
 
-async function callViaQvacSdk({ imageBuffer, mimeType, prompt, maxTokens }) {
+async function callViaQvacSdk({ images, prompt, maxTokens }) {
   const sdk = _qvacSdk || (await import("@qvac/sdk"));
   _qvacSdk = sdk;
 
@@ -150,9 +223,15 @@ async function callViaQvacSdk({ imageBuffer, mimeType, prompt, maxTokens }) {
     });
   }
 
-  const ext = mimeType === "image/png" ? "png" : mimeType === "image/webp" ? "webp" : "jpg";
-  const tmpFile = path.join(os.tmpdir(), `proxim-lens-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`);
-  fs.writeFileSync(tmpFile, imageBuffer);
+  const tmpFiles = [];
+  const mediaBlocks = [];
+  for (const img of images) {
+    const ext = img.mimeType === "image/png" ? "png" : img.mimeType === "image/webp" ? "webp" : "jpg";
+    const tmpFile = path.join(os.tmpdir(), `proxim-lens-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`);
+    fs.writeFileSync(tmpFile, img.buffer);
+    tmpFiles.push(tmpFile);
+    mediaBlocks.push({ type: "media", path: tmpFile });
+  }
 
   const startedAt = Date.now();
   try {
@@ -162,7 +241,7 @@ async function callViaQvacSdk({ imageBuffer, mimeType, prompt, maxTokens }) {
         {
           role: "user",
           content: [
-            { type: "media", path: tmpFile },
+            ...mediaBlocks,
             { type: "text", text: prompt },
           ],
         },
@@ -186,21 +265,29 @@ async function callViaQvacSdk({ imageBuffer, mimeType, prompt, maxTokens }) {
       rawText,
       runtime: "qvac_sdk",
       model: path.basename(modelSrc),
+      imageCount: images.length,
       latencyMs: Date.now() - startedAt,
     };
   } finally {
-    try { fs.unlinkSync(tmpFile); } catch {}
+    for (const f of tmpFiles) {
+      try { fs.unlinkSync(f); } catch {}
+    }
   }
 }
 
-async function callViaHttpServer({ imageBuffer, mimeType, prompt, maxTokens }) {
+async function callViaHttpServer({ images, prompt, maxTokens }) {
   const baseUrl = String(process.env.VISIONPSY_BASE_URL || "http://127.0.0.1:8080/v1").trim().replace(/\/+$/, "");
   const endpoint = /\/chat\/completions$/i.test(baseUrl) ? baseUrl : `${baseUrl}/chat/completions`;
   const model = String(process.env.VISIONPSY_MODEL || "qvac/VisionPsy2-850M").trim();
   const apiKey = String(process.env.VISIONPSY_API_KEY || "local-visionpsy").trim();
   const timeoutMs = Number(process.env.VISIONPSY_TIMEOUT_MS || 180_000);
 
-  const base64 = Buffer.isBuffer(imageBuffer) ? imageBuffer.toString("base64") : String(imageBuffer);
+  // VisionPsy2 requirement: ALL image blocks BEFORE text prompt (supports native multi-image reasoning)
+  const imageBlocks = images.map((img) => {
+    const b64 = Buffer.isBuffer(img.buffer) ? img.buffer.toString("base64") : String(img.buffer);
+    return { type: "image_url", image_url: { url: `data:${img.mimeType || "image/jpeg"};base64,${b64}` } };
+  });
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Math.max(5_000, timeoutMs));
   const startedAt = Date.now();
@@ -223,8 +310,7 @@ async function callViaHttpServer({ imageBuffer, mimeType, prompt, maxTokens }) {
           {
             role: "user",
             content: [
-              // VisionPsy2 requirement: image BEFORE text
-              { type: "image_url", image_url: { url: `data:${mimeType};base64,${base64}` } },
+              ...imageBlocks,
               { type: "text", text: prompt },
             ],
           },
@@ -244,6 +330,7 @@ async function callViaHttpServer({ imageBuffer, mimeType, prompt, maxTokens }) {
       rawText,
       runtime: "http",
       model: json?.model || model,
+      imageCount: images.length,
       latencyMs: Date.now() - startedAt,
     };
   } finally {
@@ -251,15 +338,19 @@ async function callViaHttpServer({ imageBuffer, mimeType, prompt, maxTokens }) {
   }
 }
 
-export async function runVisionPsy({ mode = "store_sign", imageBuffer, mimeType = "image/jpeg", maxTokens = 1024 } = {}) {
-  const prompt = PROMPTS[mode];
+export async function runVisionPsy({ mode = "store_sign", imageBuffer, mimeType = "image/jpeg", images = null, promptOverride = null, maxTokens = 1024 } = {}) {
+  const prompt = promptOverride || PROMPTS[mode];
   if (!prompt) throw new Error(`Unknown mode '${mode}'. Use: ${Object.keys(PROMPTS).join(", ")}`);
+
+  const normalizedImages = Array.isArray(images) && images.length > 0
+    ? images.map((i) => ({ buffer: i.buffer, mimeType: i.mimeType || "image/jpeg" }))
+    : [{ buffer: imageBuffer, mimeType }];
 
   const runtime = String(process.env.VISIONPSY_RUNTIME || "http").trim().toLowerCase();
   if (runtime === "qvac_sdk") {
-    return callViaQvacSdk({ imageBuffer, mimeType, prompt, maxTokens });
+    return callViaQvacSdk({ images: normalizedImages, prompt, maxTokens });
   }
-  return callViaHttpServer({ imageBuffer, mimeType, prompt, maxTokens });
+  return callViaHttpServer({ images: normalizedImages, prompt, maxTokens });
 }
 
 export async function checkVisionPsyHealth() {

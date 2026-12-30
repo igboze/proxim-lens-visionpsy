@@ -1,26 +1,27 @@
 /**
- * Reproducible Track 01 (Everyday Apps) Benchmark & Failure-Transparency Harness
+ * Reproducible Track 01 (Everyday Apps) Benchmark, Ablation & Failure-Transparency Harness
  *
- * Evaluates Proxim Lens across 6 realistic everyday scenarios — including intentionally
- * blurry, glared, multi-account, crossed-out invoice, and expired/glared KYC ID cases.
+ * Evaluates Proxim Lens across 8 realistic everyday scenarios — including sharp, multi-account,
+ * blurry/glared, severe blur, handwritten crossed-out invoice, glared KYC ID, forged "Fake Bank Alert"
+ * transfer receipt, and 2-image native Front+Back KYC cross-verification.
  *
  * Modes:
- *   npm run eval       -> Runs deterministic Stop-Before-Pay benchmark on realistic model-output scenarios
- *                         (reproducible offline on any machine in <1 second).
- *   npm run eval:live  -> Runs actual local QVAC VisionPsy2-850M inference over every image in eval/fixtures/
- *                         and compares Raw VisionPsy2-850M vs. VisionPsy2-850M + Proxim Stop-Before-Pay.
+ *   npm run eval           -> Deterministic Stop-Before-Pay + Multi-Image benchmark (<1s, offline)
+ *   npm run eval:live      -> Live local QVAC VisionPsy2-850M through full Neuro-Symbolic Multi-Pass Agent
+ *   npm run eval:ablation  -> Head-to-head live ablation on the EXACT same VisionPsy2-850M weights:
+ *                             Single-Shot VisionPsy2-850M vs. Neuro-Symbolic Multi-Pass + Forensics
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { runVisionPsy, checkVisionPsyHealth } from "../src/visionpsy_client.js";
+import { checkVisionPsyHealth, runVisionPsy } from "../src/visionpsy_client.js";
+import { runAgentPipeline } from "../src/agent_pipeline.js";
 import { evaluateStopBeforePay } from "../src/stop_before_pay.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = path.join(__dirname, "fixtures");
 
-// 6 Track-01 Everyday Scenarios (including blurry, multi-bank, OCR misread, crossed-out invoice & glared ID)
 export const BENCHMARK_CASES = [
   {
     id: "case_01_sharp_opay_placard",
@@ -28,7 +29,7 @@ export const BENCHMARK_CASES = [
     mode: "store_sign",
     difficulty: "clear",
     expectedVerdict: "PROCEED_WITH_CONFIRMATION",
-    fixtureFile: "01_sharp_opay_placard.jpg",
+    fixtureFiles: ["01_sharp_opay_placard.jpg"],
     simulatedVisionPsyOutput: {
       store_name: "Mama Titi Pharmacy",
       accounts: [{ account_number: "08175802032", bank_name: "OPay", account_name: "Mama Titi Pharmacy", legibility: "clear" }],
@@ -47,7 +48,7 @@ export const BENCHMARK_CASES = [
     mode: "store_sign",
     difficulty: "confusing_multi_target",
     expectedVerdict: "DISAMBIGUATE_MULTIPLE_ACCOUNTS",
-    fixtureFile: "02_multi_bank_board.jpg",
+    fixtureFiles: ["02_multi_bank_board.jpg"],
     simulatedVisionPsyOutput: {
       store_name: "Victoria Island Gadgets",
       accounts: [
@@ -65,12 +66,11 @@ export const BENCHMARK_CASES = [
   },
   {
     id: "case_03_blurry_glare_digit_misread",
-    title: "Motion-blurred / fluorescent-glared GTBank placard (850M misreads 1 digit)",
+    title: "Motion-blurred / fluorescent-glared GTBank placard (bad CBN check digit)",
     mode: "store_sign",
     difficulty: "blurry_failure_case",
     expectedVerdict: "STOP_CHECKSUM_MISMATCH",
-    fixtureFile: "03_blurry_gtbank_glare.jpg",
-    // Demonstrates real 850M limitation: glare causes 1-digit misread (check digit fails CBN NUBAN math!)
+    fixtureFiles: ["03_blurry_gtbank_glare.jpg"],
     simulatedVisionPsyOutput: {
       store_name: "Kano Spice Hub",
       accounts: [{ account_number: "0110000009", bank_name: "GTBank", account_name: "Kano Spice Hub", legibility: "blurry" }],
@@ -89,7 +89,7 @@ export const BENCHMARK_CASES = [
     mode: "store_sign",
     difficulty: "blurry_unreadable",
     expectedVerdict: "STOP_UNREADABLE",
-    fixtureFile: "04_severe_blur.jpg",
+    fixtureFiles: ["04_severe_blur.jpg"],
     simulatedVisionPsyOutput: {
       store_name: null,
       accounts: [],
@@ -104,11 +104,11 @@ export const BENCHMARK_CASES = [
   },
   {
     id: "case_05_handwritten_invoice_crossed_out_total",
-    title: "Handwritten supplier invoice with crossed-out total (line sum != total)",
+    title: "Handwritten supplier invoice with crossed-out total (Pass 2 recovers footer account)",
     mode: "invoice",
     difficulty: "confusing_handwriting",
     expectedVerdict: "STOP_AMOUNT_MISMATCH",
-    fixtureFile: "05_handwritten_invoice.jpg",
+    fixtureFiles: ["05_handwritten_invoice.jpg"],
     simulatedVisionPsyOutput: {
       document_type: "handwritten_bill",
       recipient_name: "Alhaji Musa Wholesale",
@@ -130,11 +130,11 @@ export const BENCHMARK_CASES = [
   },
   {
     id: "case_06_glared_kyc_id_missing_expiry",
-    title: "Private Local KYC Pre-Check: National ID with flash glare & hidden expiry date",
+    title: "Private Local KYC Pre-Check: National ID with flash glare over expiry date",
     mode: "kyc_precheck",
     difficulty: "glare_compliance_edge",
     expectedVerdict: "STOP_RETAKE_DOCUMENT",
-    fixtureFile: "06_glared_kyc_id.jpg",
+    fixtureFiles: ["06_glared_kyc_id.jpg"],
     options: { requireExpiryDate: true },
     simulatedVisionPsyOutput: {
       document_type_detected: "national_id",
@@ -152,62 +152,249 @@ export const BENCHMARK_CASES = [
       ready_for_submission: true,
     },
   },
+  {
+    id: "case_07_fake_alert_receipt",
+    title: "Anti-Scam 'Fake Bank Alert' forged transfer receipt audit",
+    mode: "receipt_audit",
+    difficulty: "anti_scam_forensics",
+    expectedVerdict: "STOP_SUSPECTED_FAKE_ALERT",
+    fixtureFiles: ["07_fake_alert_receipt.jpg"],
+    simulatedVisionPsyOutput: {
+      bank_or_app: "OPay",
+      claimed_amount: 250000,
+      currency: "NGN",
+      recipient_name: "MAMA TITI PHARMACY",
+      recipient_account: "8175802032",
+      sender_name: "JOHN DOE",
+      reference: "FAKE-0000000000",
+      status_text: "Successful*",
+      tamper_signals: [
+        "Mismatched serif font and background tint box on NGN 250,000.00 amount",
+        "Impossible date 2026-02-31 25:61 PM and FAKE session ID",
+        "Generator watermark visible at bottom edge",
+      ],
+      suspected_fake: true,
+      risk_level: "high",
+      confidence: "high",
+      recommendation: "Do not release goods; confirm actual balance credit in Proxim Activity.",
+    },
+  },
+  {
+    id: "case_08_multi_image_kyc_front_back",
+    title: "Native 2-Image Front + Back KYC cross-verification (0 cloud bytes)",
+    mode: "kyc_front_back",
+    difficulty: "multi_image_reasoning",
+    expectedVerdict: "READY_TO_UPLOAD",
+    fixtureFiles: ["08a_kyc_front.jpg", "08b_kyc_back.jpg"],
+    options: { requireExpiryDate: true },
+    simulatedVisionPsyOutput: {
+      document_type_detected: "national_id",
+      both_sides_present: true,
+      sides_belong_to_same_document: true,
+      front_face_visible: true,
+      back_security_or_mrz_visible: true,
+      full_name_detected: "SAMPLE, ADA OKAFOR",
+      id_number_front: "DEMO-9842-1103",
+      id_number_back: "DEMO-9842-1103",
+      id_numbers_consistent: true,
+      expiry_date_visible: true,
+      expiry_date: "2029-11-30",
+      blur_level: "sharp",
+      glare_detected: false,
+      issues: [],
+      confidence: "high",
+      ready_for_submission: true,
+    },
+  },
 ];
 
+function loadFixtureImages(files) {
+  return files.map((f) => {
+    const fp = path.join(FIXTURES_DIR, f);
+    if (!fs.existsSync(fp)) throw new Error(`Missing fixture image: ${fp}`);
+    return {
+      buffer: fs.readFileSync(fp),
+      mimeType: f.endsWith(".png") ? "image/png" : "image/jpeg",
+    };
+  });
+}
+
 async function run() {
-  const evalMode = String(process.env.EVAL_MODE || "deterministic").toLowerCase();
-  const isLive = evalMode === "live";
-  if (!isLive && !process.env.PROXIM_API_KEY && !process.env.PROXIM_SANDBOX_API_KEY) {
+  const cliArgs = new Set(process.argv.slice(2).map((a) => a.toLowerCase()));
+  const evalMode = cliArgs.has("--ablation")
+    ? "ablation"
+    : cliArgs.has("--live")
+      ? "live"
+      : String(process.env.EVAL_MODE || "deterministic").toLowerCase();
+  const isLive = evalMode === "live" || evalMode === "ablation";
+  const isAblation = evalMode === "ablation";
+
+  // Keep offline benchmark & ablation deterministic on NIBSS unless user explicitly wants live NIBSS
+  if (!process.env.PROXIM_API_KEY && !process.env.PROXIM_SANDBOX_API_KEY && !isLive) {
     process.env.PROXIM_DISABLE_LIVE_NIBSS = "true";
   }
+  if (isAblation && !process.env.EVAL_ENABLE_LIVE_NIBSS) {
+    process.env.PROXIM_DISABLE_LIVE_NIBSS = "true";
+  }
+
+  const filterRaw = String(process.env.EVAL_CASES || "").trim();
+  const filterIds = filterRaw ? filterRaw.split(",").map((s) => s.trim()).filter(Boolean) : null;
+  const cases = filterIds ? BENCHMARK_CASES.filter((c) => filterIds.some((f) => c.id.includes(f))) : BENCHMARK_CASES;
 
   if (isLive) {
     const h = await checkVisionPsyHealth();
     if (!h.healthy) {
-      console.error(`❌ Live VisionPsy2 server not reachable (${h.endpoint || h.details}). Start ./scripts/serve_llamacpp.sh or server/hf_server.py first.`);
+      console.error(`❌ Live VisionPsy2 server not reachable (${h.endpoint || h.details}). Start .\\scripts\\serve_llamacpp.ps1 first.`);
       process.exit(1);
     }
-    console.log(`🟢 Running LIVE evaluation against ${h.model} (${h.runtime})...\n`);
+    console.log(`🟢 Running ${isAblation ? "LIVE ABLATION (Single-Shot vs Neuro-Symbolic Multi-Pass)" : "LIVE AGENT"} against ${path.basename(String(h.model))} (${h.runtime})...\n`);
   } else {
-    console.log("🧪 Running deterministic Stop-Before-Pay evaluation across all 6 Track 01 cases...\n");
+    console.log(`🧪 Running deterministic evaluation across ${cases.length} Track 01 scenarios...\n`);
+  }
+
+  if (isAblation) {
+    const rows = [];
+    let singlePassCount = 0;
+    let multiPassCount = 0;
+
+    for (const tc of cases) {
+      const images = loadFixtureImages(tc.fixtureFiles);
+      console.log(`▶ [${tc.id}] Running Single-Shot vs. Multi-Pass (${images.length} img)...`);
+
+      // Greedy decoding (temperature=0) makes Pass-1 deterministic for the identical (mode, images) input.
+      // Capture the live Pass-1 VisionPsy2 output once, then run every autonomous Pass-2 call LIVE on VisionPsy2.
+      let cachedPass1 = null;
+      const single = await runAgentPipeline({
+        mode: tc.mode,
+        images,
+        multiPass: false,
+        options: tc.options || {},
+        vlmRunner: async (args) => {
+          const res = await runVisionPsy(args);
+          cachedPass1 = res;
+          return res;
+        },
+      });
+      const singleOk = single.decision.verdict === tc.expectedVerdict;
+      if (singleOk) singlePassCount += 1;
+
+      let multiCallIdx = 0;
+      const multi = await runAgentPipeline({
+        mode: tc.mode,
+        images,
+        multiPass: true,
+        options: tc.options || {},
+        vlmRunner: async (args) => {
+          multiCallIdx += 1;
+          if (multiCallIdx === 1 && cachedPass1) return cachedPass1;
+          return runVisionPsy(args);
+        },
+      });
+      const multiOk = multi.decision.verdict === tc.expectedVerdict;
+      if (multiOk) multiPassCount += 1;
+
+      const p1Glare = Boolean(single.rawExtraction?.glare_detected);
+      const p2Glare = Boolean(multi.rawExtraction?.glare_detected);
+      const p1Accts = tc.mode === "invoice" ? (single.rawExtraction?.recipient_account ? 1 : 0) : (single.rawExtraction?.accounts?.length || 0);
+      const p2Accts = tc.mode === "invoice" ? (multi.rawExtraction?.recipient_account ? 1 : 0) : (multi.rawExtraction?.accounts?.length || 0);
+      const p1Handles = single.rawExtraction?.proxim_handles?.length || 0;
+      const p2Handles = multi.rawExtraction?.proxim_handles?.length || 0;
+
+      const gainNotes = [];
+      if (!singleOk && multiOk) gainNotes.push(`Verdict fixed (${single.decision.verdict} → ${multi.decision.verdict})`);
+      if (p2Accts > p1Accts) gainNotes.push(`Recovered footer account (+${p2Accts - p1Accts})`);
+      if (p2Handles > p1Handles) gainNotes.push(`Recovered @handle (${multi.rawExtraction.proxim_handles.join(", ")})`);
+      if (!p1Glare && p2Glare) gainNotes.push("Pixel sensor caught missed flash glare");
+      if (multi.vision.passes > 1) gainNotes.push(`Autonomous Pass 2 triggered`);
+
+      rows.push({
+        id: tc.id,
+        mode: tc.mode,
+        expectedVerdict: tc.expectedVerdict,
+        singleShot: {
+          verdict: single.decision.verdict,
+          passed: singleOk,
+          latencyMs: single.vision.latencyMs,
+          glareDetected: p1Glare,
+          extractedAccounts: p1Accts,
+          extractedHandles: p1Handles,
+          rawExtraction: single.rawExtraction,
+        },
+        agenticMultiPass: {
+          verdict: multi.decision.verdict,
+          passed: multiOk,
+          passes: multi.vision.passes,
+          latencyMs: multi.vision.latencyMs,
+          glareDetected: p2Glare,
+          extractedAccounts: p2Accts,
+          extractedHandles: p2Handles,
+          forensics: multi.forensics,
+          agentTrace: multi.agentTrace,
+          privacyAudit: multi.privacyAudit,
+          rawExtraction: multi.rawExtraction,
+        },
+        delta: gainNotes.length ? gainNotes.join("; ") : "Identical verdict",
+      });
+      console.log(`   Single-Shot: ${single.decision.verdict} (${(single.vision.latencyMs / 1000).toFixed(1)}s) | Multi-Pass (${multi.vision.passes}p): ${multi.decision.verdict} (${(multi.vision.latencyMs / 1000).toFixed(1)}s) | ${gainNotes.join("; ") || "—"}`);
+    }
+
+    console.log("\n| Case | Expected | Single-Shot VisionPsy2 | Neuro-Symbolic Multi-Pass | Measured Improvement |");
+    console.log("| :--- | :--- | :--- | :--- | :--- |");
+    for (const r of rows) {
+      console.log(`| ${r.id} | \`${r.expectedVerdict}\` | \`${r.singleShot.verdict}\` (${r.singleShot.passed ? "✅" : "❌"}, ${(r.singleShot.latencyMs / 1000).toFixed(1)}s) | \`${r.agenticMultiPass.verdict}\` (${r.agenticMultiPass.passed ? "✅" : "❌"}, ${r.agenticMultiPass.passes}p, ${(r.agenticMultiPass.latencyMs / 1000).toFixed(1)}s) | ${r.delta} |`);
+    }
+    console.log(`\nAblation Summary: Single-Shot ${singlePassCount}/${rows.length} vs. Neuro-Symbolic Multi-Pass ${multiPassCount}/${rows.length}`);
+
+    fs.writeFileSync(
+      path.join(__dirname, "ablation_results.json"),
+      JSON.stringify({ evaluatedAt: new Date().toISOString(), singlePassCount, multiPassCount, total: rows.length, rows }, null, 2)
+    );
+    return;
   }
 
   const results = [];
   let passed = 0;
 
-  for (const tc of BENCHMARK_CASES) {
-    let extracted = tc.simulatedVisionPsyOutput;
+  for (const tc of cases) {
+    let decision;
     let latencyMs = 0;
+    let passes = 1;
     let source = "benchmark_snapshot";
-    let modelError = null;
+    let rawExtraction = tc.simulatedVisionPsyOutput;
+    let privacyAudit = null;
 
     if (isLive) {
-      const filePath = path.join(FIXTURES_DIR, tc.fixtureFile);
-      if (!fs.existsSync(filePath)) {
-        console.warn(`⚠️ Skipping ${tc.id}: missing fixture image ${filePath} (place real photo here for live eval)`);
-        continue;
-      }
-      const imgBuf = fs.readFileSync(filePath);
-      const mime = tc.fixtureFile.endsWith(".png") ? "image/png" : "image/jpeg";
-      try {
-        const out = await runVisionPsy({ mode: tc.mode, imageBuffer: imgBuf, mimeType: mime });
-        extracted = out.parsed;
-        latencyMs = out.latencyMs;
-        source = `live:${out.model}`;
-        console.log(`  [${tc.id}] ${latencyMs}ms -> raw:`, JSON.stringify(extracted).slice(0, 220));
-      } catch (err) {
-        modelError = err.message;
-        extracted = { unreadable: true, confidence: "low", ambiguity_notes: [`Model output error: ${err.message}`] };
-        source = "live:error_fallback";
-        console.log(`  [${tc.id}] ERROR ->`, err.message);
-      }
+      const images = loadFixtureImages(tc.fixtureFiles);
+      const out = await runAgentPipeline({
+        mode: tc.mode,
+        images,
+        multiPass: true,
+        options: tc.options || {},
+      });
+      decision = out.decision;
+      latencyMs = out.vision.latencyMs;
+      passes = out.vision.passes;
+      source = `live:${out.vision.model}`;
+      rawExtraction = out.rawExtraction;
+      privacyAudit = out.privacyAudit;
+      console.log(`  [${tc.id}] ${passes}p ${(latencyMs / 1000).toFixed(1)}s -> ${decision.verdict}`);
+    } else {
+      const images = loadFixtureImages(tc.fixtureFiles);
+      const out = await runAgentPipeline({
+        mode: tc.mode,
+        images,
+        multiPass: false,
+        options: tc.options || {},
+        vlmRunner: async () => ({
+          parsed: tc.simulatedVisionPsyOutput,
+          runtime: "deterministic_fixture",
+          model: "VisionPsy2-850M-snapshot",
+          latencyMs: 0,
+        }),
+      });
+      decision = out.decision;
+      privacyAudit = out.privacyAudit;
     }
-
-    const decision = await evaluateStopBeforePay({
-      mode: tc.mode,
-      extracted,
-      options: tc.options || {},
-    });
 
     const ok = decision.verdict === tc.expectedVerdict;
     if (ok) passed += 1;
@@ -218,22 +405,23 @@ async function run() {
       mode: tc.mode,
       difficulty: tc.difficulty,
       source,
+      passes,
       latencyMs,
       expectedVerdict: tc.expectedVerdict,
       actualVerdict: decision.verdict,
       passed: ok,
-      modelError,
-      rawExtraction: isLive ? extracted : undefined,
+      zeroCloudImageBytes: privacyAudit?.imageBytesSentToCloudLlms ?? 0,
+      rawExtraction: isLive ? rawExtraction : undefined,
       reasons: decision.reasons,
     });
   }
 
-  console.log("\n| Case | Difficulty | Latency | Expected Verdict | Actual Verdict | Pass |");
-  console.log("| :--- | :--- | ---: | :--- | :--- | :---: |");
+  console.log("\n| Case | Mode | Passes | Latency | Expected Verdict | Actual Verdict | Pass |");
+  console.log("| :--- | :--- | :---: | ---: | :--- | :--- | :---: |");
   for (const r of results) {
-    console.log(`| ${r.id} | ${r.difficulty} | ${r.latencyMs ? `${(r.latencyMs / 1000).toFixed(1)}s` : "—"} | \`${r.expectedVerdict}\` | \`${r.actualVerdict}\` | ${r.passed ? "✅" : "❌"} |`);
+    console.log(`| ${r.id} | ${r.mode} | ${r.passes} | ${r.latencyMs ? `${(r.latencyMs / 1000).toFixed(1)}s` : "—"} | \`${r.expectedVerdict}\` | \`${r.actualVerdict}\` | ${r.passed ? "✅" : "❌"} |`);
   }
-  console.log(`\nSummary: ${passed}/${results.length} Track 01 scenarios matched expected safety verdicts.`);
+  console.log(`\nSummary: ${passed}/${results.length} Track 01 scenarios matched expected safety verdicts (0 cloud image bytes).`);
 
   const outFile = isLive ? "live_results.json" : "results.json";
   fs.writeFileSync(path.join(__dirname, outFile), JSON.stringify({ evaluatedAt: new Date().toISOString(), evalMode, passed, total: results.length, results }, null, 2));

@@ -176,4 +176,26 @@ describe("Proxim Lens · QVAC VisionPsy2 & Stop-Before-Pay Guard", () => {
       mockVlm.close();
     }
   });
+
+  test("6. Literal 'null' strings from VLM are sanitized & unknown bank triggers STOP_BANK_UNRESOLVED with CBN NUBAN likely banks", async () => {
+    const out = await evaluateStopBeforePay({
+      mode: "store_sign",
+      extracted: {
+        store_name: "null",
+        accounts: [{ account_number: "9987939447", bank_name: "null", account_name: "null", legibility: "clear" }],
+        proxim_handles: [],
+        currency: "null",
+        image_quality: "mild_blur",
+        confidence: "medium",
+        unreadable: false,
+      },
+    });
+    assert.equal(out.verdict, "STOP_BANK_UNRESOLVED");
+    assert.equal(out.storeName, null);
+    assert.equal(out.currency, "NGN");
+    assert.equal(out.candidates[0].bankName, null);
+    assert.equal(out.candidates[0].extractedName, null);
+    assert.ok(Array.isArray(out.candidates[0].likelyBanks));
+    assert.ok(out.candidates[0].likelyBanks.length > 0, "Should predict CBN-matching banks locally");
+  });
 });

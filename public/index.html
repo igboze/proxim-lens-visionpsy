@@ -150,6 +150,10 @@
           Require visible ID expiry date (required for AED / Global accounts)
         </label>
         <div style="margin-top:14px">
+          <div class="muted" style="font-weight:700">Live NIBSS Auto-Resolve &amp; Fraud Shield (optional):</div>
+          <input type="password" id="proximKeyInput" placeholder="Paste prx_live_... or prx_test_... key (kept in browser session only)" style="width:100%;margin-top:6px;padding:9px 12px;border-radius:10px;border:1px solid var(--border);font-size:12px" />
+        </div>
+        <div style="margin-top:14px">
           <div class="muted" style="font-weight:700">Or test a bundled Track 01 fixture:</div>
           <div class="fixtures" id="fixtureButtons"></div>
         </div>
@@ -184,6 +188,29 @@
     const resultArea = document.getElementById("resultArea");
     const expiryRow = document.getElementById("expiryRow");
     const fixtureButtons = document.getElementById("fixtureButtons");
+    const proximKeyInput = document.getElementById("proximKeyInput");
+    let serverNibssMode = "local_only";
+
+    function updateSandboxPill() {
+      const uiKey = (proximKeyInput?.value || "").trim();
+      const mode = uiKey.startsWith("prx_live_") ? "live_nibss" : uiKey ? "sandbox" : serverNibssMode;
+      sandboxPill.textContent = mode === "live_nibss"
+        ? "Live NIBSS + Fraud Shield Ready"
+        : mode === "sandbox"
+          ? "Proxim Sandbox Connected"
+          : "Local Mode (Add Key for Live NIBSS)";
+      sandboxPill.className = "pill " + (mode !== "local_only" ? "ok" : "");
+    }
+    try {
+      const savedKey = sessionStorage.getItem("proxim_lens_api_key");
+      if (savedKey) proximKeyInput.value = savedKey;
+      proximKeyInput.addEventListener("input", () => {
+        const v = proximKeyInput.value.trim();
+        if (v) sessionStorage.setItem("proxim_lens_api_key", v);
+        else sessionStorage.removeItem("proxim_lens_api_key");
+        updateSandboxPill();
+      });
+    } catch {}
 
     async function loadFixtures() {
       try {
@@ -216,8 +243,8 @@
           ? `VisionPsy2 Online (${d.vision.model})`
           : `VisionPsy2 Offline (${d.vision?.endpoint || d.vision?.runtime})`;
         healthPill.className = "pill " + (d.vision?.healthy ? "ok" : "bad");
-        sandboxPill.textContent = d.sandboxConnected ? "Proxim Sandbox Connected" : "Local Deterministic Mode";
-        sandboxPill.className = "pill " + (d.sandboxConnected ? "ok" : "");
+        serverNibssMode = d.nibssMode || (d.sandboxConnected ? "sandbox" : "local_only");
+        updateSandboxPill();
       } catch {
         healthPill.textContent = "Server unreachable";
         healthPill.className = "pill bad";
@@ -273,6 +300,7 @@
             mode: currentMode,
             ...(selectedFixture ? { fixtureFile: selectedFixture } : { imageBase64: selectedDataUrl }),
             requireExpiryDate: document.getElementById("requireExpiry").checked,
+            ...(proximKeyInput.value.trim() ? { proximApiKey: proximKeyInput.value.trim() } : {}),
           }),
         }).then(r => r.json());
 
@@ -283,32 +311,45 @@
         const dec = res.decision;
         const vClass = (dec.verdict === "PROCEED_WITH_CONFIRMATION" || dec.verdict === "READY_TO_UPLOAD")
           ? "ok"
-          : (dec.verdict === "DISAMBIGUATE_MULTIPLE_ACCOUNTS" ? "warn" : "stop");
+          : (dec.verdict === "DISAMBIGUATE_MULTIPLE_ACCOUNTS" || dec.verdict === "STOP_BANK_UNRESOLVED" ? "warn" : "stop");
 
         let html = `
           <div class="verdict ${vClass}">
             <span>${esc(dec.verdict)}</span>
-            <span style="font-size:12px;font-weight:600">${esc(res.vision.model)} · ${res.vision.latencyMs}ms</span>
+            <span style="font-size:12px;font-weight:600">${esc(res.vision.model)} · ${(res.vision.latencyMs / 1000).toFixed(1)}s</span>
           </div>
           <ul class="reason-list">${(dec.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
         `;
 
         if (Array.isArray(dec.candidates) && dec.candidates.length) {
           html += dec.candidates.map(c => {
-            const chkBadge = c.checksum?.checked
-              ? (c.checksum.valid ? `<span class="badge ok">Checksum OK</span>` : `<span class="badge bad">Checksum Failed</span>`)
-              : `<span class="badge warn">Unchecked Bank</span>`;
+            const badge = c.nibssVerified
+              ? `<span class="badge ok">${c.autoDetectedBank ? "NIBSS Auto-Detected ✅" : "NIBSS Verified ✅"}</span>`
+              : c.checksum?.checked
+                ? (c.checksum.valid ? `<span class="badge ok">CBN Checksum OK</span>` : `<span class="badge bad">CBN Checksum Failed</span>`)
+                : `<span class="badge warn">Bank Unresolved</span>`;
+            const fraud = c.sandboxVerification?.fraudShield;
+            const fraudTag = fraud?.checked
+              ? ` · Fraud Shield: <strong>${esc(fraud.riskLevel || "clear")}</strong>`
+              : "";
+            const likelyHtml = (!c.nibssVerified && Array.isArray(c.likelyBanks) && c.likelyBanks.length)
+              ? `<div class="acct-sub" style="margin-top:8px">Likely Nigerian banks (CBN NUBAN math — tap to verify via NIBSS):<div class="fixtures" style="margin-top:6px">${c.likelyBanks.slice(0, 6).map(b =>
+                  `<button type="button" class="fx-btn nibss-chip" data-acct="${esc(c.accountNumber)}" data-nip="${esc(b.nipCode)}" data-bank="${esc(b.name)}">${esc(b.name)}</button>`
+                ).join("")}<button type="button" class="fx-btn nibss-chip" data-acct="${esc(c.accountNumber)}" data-nip="" data-bank="">Auto-Detect All (NIBSS)</button></div><div class="nibss-status muted" style="margin-top:6px"></div></div>`
+              : (!c.nibssVerified && c.isTenDigits)
+                ? `<div class="acct-sub" style="margin-top:8px"><button type="button" class="fx-btn nibss-chip" data-acct="${esc(c.accountNumber)}" data-nip="${esc(c.nipCode || "")}" data-bank="${esc(c.bankName || "")}">Verify via Live NIBSS</button><div class="nibss-status muted" style="margin-top:6px"></div></div>`
+                : "";
             return `
               <div class="acct">
                 <div class="acct-top">
                   <span>${esc(c.bankName || "Unknown Bank")} · <code>${esc(c.accountNumber || c.raw)}</code></span>
-                  ${chkBadge}
+                  ${badge}
                 </div>
                 <div class="acct-sub">
-                  Extracted Name: <strong>${esc(c.extractedName || "—")}</strong>
-                  ${c.verifiedName ? ` · Verified Name: <strong>${esc(c.verifiedName)}</strong>` : ""}
-                  · Legibility: ${esc(c.legibility)}
+                  ${c.verifiedName ? `NIBSS Holder: <strong>${esc(c.verifiedName)}</strong>` : `Extracted Name: <strong>${esc(c.extractedName || "Not shown")}</strong>`}
+                  · Legibility: ${esc(c.legibility)}${fraudTag}
                 </div>
+                ${likelyHtml}
               </div>
             `;
           }).join("");
@@ -316,6 +357,7 @@
 
         html += `<h3 style="font-size:13px;margin:14px 0 8px">Raw VisionPsy2-850M JSON</h3><pre>${esc(JSON.stringify(res.rawExtraction, null, 2))}</pre>`;
         resultArea.innerHTML = html;
+        bindNibssChips();
       } catch (err) {
         resultArea.innerHTML = `<div class="verdict stop"><span>Request Failed</span></div><p class="muted">${esc(err.message)}</p>`;
       } finally {
@@ -323,6 +365,41 @@
         analyzeBtn.textContent = "Analyze with QVAC VisionPsy2-850M";
       }
     });
+
+    function bindNibssChips() {
+      resultArea.querySelectorAll(".nibss-chip").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const card = btn.closest(".acct");
+          const statusEl = card?.querySelector(".nibss-status");
+          const acct = btn.dataset.acct;
+          const nipCode = btn.dataset.nip || null;
+          const bankLabel = btn.dataset.bank || "Smart Auto-Detect";
+          const apiKey = proximKeyInput.value.trim();
+          if (statusEl) statusEl.textContent = `Resolving ${acct} via Proxim NIBSS (${bankLabel})...`;
+          try {
+            const r = await fetch("/api/resolve-bank", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ accountNumber: acct, nipCode, proximApiKey: apiKey || undefined }),
+            }).then(x => x.json());
+            if (r.mode === "local_deterministic") {
+              if (statusEl) statusEl.innerHTML = `⚠️ Paste a Proxim API key (<code>prx_live_...</code> or <code>prx_test_...</code>) in the field on the left to query live NIBSS.`;
+              return;
+            }
+            if (r.bankResolved?.verified) {
+              const fraud = r.fraudShield?.checked ? ` · Fraud Shield: <strong>${esc(r.fraudShield.riskLevel || "clear")}</strong>` : "";
+              if (statusEl) {
+                statusEl.innerHTML = `✅ <strong>${esc(r.bankResolved.accountName)}</strong> (${esc(r.bankResolved.bankName || bankLabel)})${fraud}`;
+              }
+            } else {
+              if (statusEl) statusEl.textContent = `❌ Could not resolve ${acct} at ${bankLabel}. Try another matching bank chip or check the digits.`;
+            }
+          } catch (e) {
+            if (statusEl) statusEl.textContent = `❌ NIBSS request failed: ${e.message}`;
+          }
+        });
+      });
+    }
   </script>
 </body>
 </html>

@@ -24,8 +24,8 @@ Return ONLY valid JSON — no markdown, no commentary — in this exact shape:
   "accounts": [
     {
       "account_number": "<exact digits printed on the sign>",
-      "bank_name": "<bank or fintech name next to this account, e.g. OPay, Moniepoint, GTBank, PalmPay, Kuda, Access, Zenith, UBA, or null>",
-      "account_name": "<account holder or business name next to this account, or null>",
+      "bank_name": "<bank, fintech, or virtual-account provider name next to this account, e.g. OPay, Moniepoint, GTBank, PalmPay, Kuda, Access, Zenith, UBA, Wema, Providus, Flutterwave, Nombank, SafeHaven, Paystack, Titan Trust — or JSON null>",
+      "account_name": "<account holder or business name next to this account, or JSON null>",
       "legibility": "clear" | "partial" | "blurry"
     }
   ],
@@ -39,6 +39,7 @@ Return ONLY valid JSON — no markdown, no commentary — in this exact shape:
 }
 
 Rules:
+- ALWAYS use real JSON null (never the string "null") when a field is absent.
 - NEVER invent digits or guess smudged numbers. If any digit is unclear, set legibility to "blurry", confidence to "low", and explain in ambiguity_notes.
 - Extract ALL bank accounts shown (shop placards often list 2 to 4 banks).
 - If no account numbers or @handles are readable, return { "unreadable": true, "accounts": [], "proxim_handles": [], "confidence": "low", "image_quality": "severe_blur", "ambiguity_notes": ["Text is unreadable"] }.`,

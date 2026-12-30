@@ -3,10 +3,30 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runVisionPsy, checkVisionPsyHealth } from "./visionpsy_client.js";
-import { evaluateStopBeforePay } from "./stop_before_pay.js";
+import { evaluateStopBeforePay, verifyWithProximSandbox, predictLikelyBanksByNuban, NIGERIAN_BANKS } from "./stop_before_pay.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
+
+// Zero-dependency .env loader so PROXIM_API_KEY / PROXIM_SANDBOX_API_KEY work automatically on `npm start`
+function loadDotEnv() {
+  const envPath = path.join(ROOT, ".env");
+  if (!fs.existsSync(envPath)) return;
+  for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq === -1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let val = trimmed.slice(eq + 1).trim();
+    if ((val.startsWith("\"") && val.endsWith("\"")) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (key && !(key in process.env)) process.env[key] = val;
+  }
+}
+loadDotEnv();
+
 const PUBLIC_DIR = path.join(ROOT, "public");
 const FIXTURES_DIR = path.join(ROOT, "eval", "fixtures");
 const PORT = Number(process.env.PORT || 3090);
@@ -58,11 +78,39 @@ export function createServer() {
     try {
       if (req.method === "GET" && pathname === "/api/health") {
         const vision = await checkVisionPsyHealth();
+        if (vision?.model) vision.model = path.basename(vision.model);
+        const keySet = String(process.env.PROXIM_API_KEY || process.env.PROXIM_SANDBOX_API_KEY || "").trim();
         return sendJson(res, 200, {
           ok: true,
           service: "proxim-lens-visionpsy",
           vision,
-          sandboxConnected: Boolean(process.env.PROXIM_SANDBOX_API_KEY),
+          sandboxConnected: Boolean(keySet),
+          nibssMode: keySet.startsWith("prx_live_") ? "live_nibss" : keySet ? "sandbox" : "local_only",
+        });
+      }
+
+      if (req.method === "POST" && pathname === "/api/resolve-bank") {
+        const body = await readJsonBody(req);
+        const acct = String(body?.accountNumber || "").replace(/\D/g, "");
+        if (!/^\d{10}$/.test(acct)) return sendJson(res, 400, { error: "Valid 10-digit accountNumber required" });
+        const result = await verifyWithProximSandbox({
+          bankCode: body?.bankCode || null,
+          nipCode: body?.nipCode || null,
+          accountNumber: acct,
+          accountName: body?.accountName || null,
+          apiKeyOverride: body?.proximApiKey || null,
+        });
+        return sendJson(res, 200, {
+          success: true,
+          accountNumber: acct,
+          likelyBanks: predictLikelyBanksByNuban(acct),
+          ...result,
+        });
+      }
+
+      if (req.method === "GET" && pathname === "/api/banks") {
+        return sendJson(res, 200, {
+          banks: NIGERIAN_BANKS.map((b) => ({ name: b.name, code: b.code, nipCode: b.nipCode })),
         });
       }
 
@@ -111,7 +159,10 @@ export function createServer() {
         const decision = await evaluateStopBeforePay({
           mode,
           extracted: modelOut.parsed,
-          options: { requireExpiryDate: Boolean(body?.requireExpiryDate) },
+          options: {
+            requireExpiryDate: Boolean(body?.requireExpiryDate),
+            proximApiKey: typeof body?.proximApiKey === "string" && body.proximApiKey.trim() ? body.proximApiKey.trim() : undefined,
+          },
         });
 
         return sendJson(res, 200, {
@@ -119,7 +170,7 @@ export function createServer() {
           mode,
           vision: {
             runtime: modelOut.runtime,
-            model: modelOut.model,
+            model: path.basename(String(modelOut.model || "VisionPsy2-850M")),
             latencyMs: modelOut.latencyMs,
           },
           rawExtraction: modelOut.parsed,

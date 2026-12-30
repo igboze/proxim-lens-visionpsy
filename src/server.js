@@ -1,6 +1,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { runVisionPsy, checkVisionPsyHealth } from "./visionpsy_client.js";
 import { evaluateStopBeforePay, verifyWithProximSandbox, predictLikelyBanksByNuban, NIGERIAN_BANKS } from "./stop_before_pay.js";
@@ -106,6 +107,134 @@ export function createServer() {
           accountNumber: acct,
           likelyBanks: predictLikelyBanksByNuban(acct),
           ...result,
+        });
+      }
+
+      if (req.method === "POST" && pathname === "/api/payout") {
+        const body = await readJsonBody(req);
+        const accountNumber = String(body?.accountNumber || "").replace(/\D/g, "");
+        const bankCode = String(body?.bankCode || "").trim();
+        const bankName = String(body?.bankName || "").trim();
+        const accountName = String(body?.accountName || "").trim();
+        const amountNgn = Number(body?.amountNgn);
+        const pin = String(body?.pin || "").trim();
+        const narration = String(body?.narration || "Proxim Lens See-to-Pay transfer").trim().slice(0, 120);
+        const fraudRiskLevel = String(body?.fraudRiskLevel || "clear").toLowerCase();
+        const fraudAcknowledged = Boolean(body?.fraudAcknowledged);
+
+        if (!/^\d{10}$/.test(accountNumber)) {
+          return sendJson(res, 400, { success: false, error: "Valid 10-digit recipient accountNumber is required." });
+        }
+        if (!bankCode || !accountName) {
+          return sendJson(res, 400, { success: false, error: "Verify and select a bank holder before sending." });
+        }
+        if (!Number.isFinite(amountNgn) || amountNgn < 100) {
+          return sendJson(res, 400, { success: false, error: "Minimum transfer amount is NGN 100." });
+        }
+        if (!/^\d{4,12}$/.test(pin)) {
+          return sendJson(res, 400, { success: false, error: "Enter your 4-digit Transaction PIN to authorize payment." });
+        }
+        if (/high|critical|blocked/.test(fraudRiskLevel) && !fraudAcknowledged) {
+          return sendJson(res, 403, {
+            success: false,
+            code: "fraud_shield_acknowledgement_required",
+            error: "Recipient Fraud Shield flagged this account as high risk. Explicitly acknowledge risk before proceeding.",
+          });
+        }
+
+        const idempotencyKey =
+          typeof body?.idempotencyKey === "string" && body.idempotencyKey.trim().length >= 8
+            ? body.idempotencyKey.trim()
+            : `plens_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+
+        const apiKey = String(body?.proximApiKey || process.env.PROXIM_API_KEY || process.env.PROXIM_SANDBOX_API_KEY || "").trim();
+        const apiBase = String(process.env.PROXIM_API_BASE || "https://proximfi.xyz/api/v1").trim().replace(/\/+$/, "");
+        const feeNgn = Math.min(500, Math.max(50, Math.round(amountNgn * 0.005)));
+        const nowIso = new Date().toISOString();
+
+        // Real Live / Sandbox execution through Proxim Unified Smart Naira Payout when API key is present
+        if (apiKey) {
+          const isLive = apiKey.startsWith("prx_live_");
+          try {
+            const upstream = await fetch(`${apiBase}/payouts/naira`, {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${apiKey}`,
+                "Content-Type": "application/json",
+                "Idempotency-Key": idempotencyKey,
+              },
+              signal: AbortSignal.timeout(25000),
+              body: JSON.stringify({
+                amountNgn,
+                bankCode,
+                accountNumber,
+                accountName,
+                narration,
+                pin,
+              }),
+            });
+            const data = await upstream.json().catch(() => ({}));
+            if (!upstream.ok || data?.success === false) {
+              return sendJson(res, upstream.status || 400, {
+                success: false,
+                mode: isLive ? "proxim_live" : "proxim_sandbox",
+                code: data?.code || "payout_failed",
+                error: data?.error || data?.message || `Proxim payout returned HTTP ${upstream.status}`,
+                upstream: data,
+              });
+            }
+            return sendJson(res, 200, {
+              success: true,
+              mode: isLive ? "proxim_live" : "proxim_sandbox",
+              receipt: {
+                reference: data.reference || data.transferId || data.withdrawalId || idempotencyKey,
+                idempotencyKey,
+                status: data.status || (isLive ? "processing" : "completed"),
+                modeLabel: isLive ? "LIVE NIBSS TRANSFER" : "PROXIM SANDBOX PAID",
+                recipientName: accountName,
+                bankName: bankName || bankCode,
+                bankCode,
+                accountNumber,
+                amountNgn,
+                feeNgn: Number.isFinite(Number(data.feeNgn)) ? Number(data.feeNgn) : feeNgn,
+                totalDebitNgn: amountNgn + (Number.isFinite(Number(data.feeNgn)) ? Number(data.feeNgn) : feeNgn),
+                rail: data.rail || data.route || "Proxim Smart Naira Payout",
+                narration,
+                timestamp: nowIso,
+              },
+              upstream: data,
+            });
+          } catch (err) {
+            return sendJson(res, 502, { success: false, error: `Could not reach Proxim payout API: ${err.message}` });
+          }
+        }
+
+        // Zero-config Judge / Demo Simulation (no live funds moved, mirrors exact POST /api/v1/payouts/naira contract)
+        const simRef = `PRX-LENS-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+        return sendJson(res, 200, {
+          success: true,
+          mode: "demo_simulation",
+          receipt: {
+            reference: simRef,
+            idempotencyKey,
+            status: "simulated_completed",
+            modeLabel: "DEMO SIMULATION · NO LIVE FUNDS MOVED",
+            recipientName: accountName,
+            bankName: bankName || bankCode,
+            bankCode,
+            accountNumber,
+            amountNgn,
+            feeNgn,
+            totalDebitNgn: amountNgn + feeNgn,
+            rail: "Dedicated Naira VA → NIBSS NIP (Smart Route)",
+            narration,
+            timestamp: nowIso,
+          },
+          apiPreview: {
+            endpoint: `${apiBase}/payouts/naira`,
+            headers: { "Idempotency-Key": idempotencyKey },
+            body: { amountNgn, bankCode, accountNumber, accountName, narration, pin: "****" },
+          },
         });
       }
 

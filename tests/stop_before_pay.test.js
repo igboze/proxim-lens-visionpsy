@@ -203,4 +203,64 @@ describe("Proxim Lens · QVAC VisionPsy2 & Stop-Before-Pay Guard", () => {
     assert.ok(Array.isArray(out.candidates[0].likelyBanks));
     assert.ok(out.candidates[0].likelyBanks.length > 0, "Should predict CBN-matching banks locally");
   });
+
+  test("7. End-to-end POST /api/payout enforces PIN + Fraud Shield gate and generates a complete payment receipt", async () => {
+    const appSrv = createServer();
+    await new Promise((r) => appSrv.listen(0, "127.0.0.1", r));
+    const port = appSrv.address().port;
+    const post = (body) =>
+      fetch(`http://127.0.0.1:${port}/api/payout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).then(async (r) => ({ status: r.status, json: await r.json() }));
+
+    try {
+      // A. Missing PIN is blocked (Stop-Before-Pay human gate)
+      const noPin = await post({
+        accountNumber: "9987939447",
+        bankCode: "090567",
+        bankName: "Flutterwave MFB",
+        accountName: "Igboze Iboh Igboze",
+        amountNgn: 5000,
+      });
+      assert.equal(noPin.status, 400);
+
+      // B. High fraud risk without explicit acknowledgement is blocked
+      const risky = await post({
+        accountNumber: "9987939447",
+        bankCode: "090567",
+        bankName: "Flutterwave MFB",
+        accountName: "Igboze Iboh Igboze",
+        amountNgn: 5000,
+        pin: "1234",
+        fraudRiskLevel: "high",
+        fraudAcknowledged: false,
+      });
+      assert.equal(risky.status, 403);
+      assert.equal(risky.json.code, "fraud_shield_acknowledgement_required");
+
+      // C. Valid PIN + verified holder completes demo payout and produces receipt + Idempotency-Key
+      const paid = await post({
+        accountNumber: "9987939447",
+        bankCode: "090567",
+        bankName: "Flutterwave MFB",
+        accountName: "Igboze Iboh Igboze",
+        amountNgn: 5000,
+        narration: "Counter purchase",
+        pin: "1234",
+      });
+      assert.equal(paid.status, 200);
+      assert.equal(paid.json.success, true);
+      assert.equal(paid.json.mode, "demo_simulation");
+      assert.equal(paid.json.receipt.recipientName, "Igboze Iboh Igboze");
+      assert.equal(paid.json.receipt.bankName, "Flutterwave MFB");
+      assert.equal(paid.json.receipt.amountNgn, 5000);
+      assert.equal(paid.json.receipt.feeNgn, 50);
+      assert.ok(paid.json.receipt.idempotencyKey.startsWith("plens_"));
+      assert.ok(paid.json.receipt.reference.startsWith("PRX-LENS-"));
+    } finally {
+      appSrv.close();
+    }
+  });
 });

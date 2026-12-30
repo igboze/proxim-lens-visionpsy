@@ -111,6 +111,26 @@
       padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .fx-btn:hover { background: #e6f0eb; border-color: var(--forest); }
+    .pay-box {
+      margin-top: 14px; border: 2px solid var(--forest); border-radius: 14px;
+      padding: 16px; background: #f8fbf9;
+    }
+    .pay-box h3 { margin: 0 0 10px; font-size: 14px; color: var(--forest); display: flex; justify-content: space-between; align-items: center; }
+    .pay-field { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; margin-top: 4px; background: #fff; }
+    .pay-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .receipt {
+      margin-top: 14px; border-radius: 16px; overflow: hidden; border: 1px solid #164e3d;
+      background: #ffffff; box-shadow: 0 8px 24px rgba(0,32,24,0.12);
+    }
+    .receipt-head {
+      background: linear-gradient(135deg, var(--forest), var(--forest-mid)); color: #fff;
+      padding: 18px 20px; text-align: center;
+    }
+    .receipt-amt { font-size: 28px; font-weight: 800; color: var(--gold); margin: 6px 0 4px; }
+    .receipt-body { padding: 16px 20px; font-size: 13px; }
+    .receipt-line { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef2f0; gap: 12px; }
+    .receipt-line:last-child { border-bottom: 0; }
+    .receipt-actions { display: flex; gap: 8px; padding: 0 20px 18px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -185,6 +205,8 @@
     let currentMode = "store_sign";
     let selectedDataUrl = null;
     let selectedFixture = null;
+    let lastExtractedAmount = null;
+    let lastExtractedNote = "";
 
     const healthPill = document.getElementById("healthPill");
     const sandboxPill = document.getElementById("sandboxPill");
@@ -316,6 +338,8 @@
           return;
         }
         const dec = res.decision;
+        lastExtractedAmount = dec.amount || null;
+        lastExtractedNote = dec.storeName ? `Payment to ${dec.storeName}` : "";
         const vClass = (dec.verdict === "PROCEED_WITH_CONFIRMATION" || dec.verdict === "READY_TO_UPLOAD")
           ? "ok"
           : (dec.verdict === "DISAMBIGUATE_MULTIPLE_ACCOUNTS" || dec.verdict === "STOP_BANK_UNRESOLVED" ? "warn" : "stop");
@@ -357,7 +381,7 @@
                   <div style="font-weight:700;font-size:14px;color:var(--forest)">${esc(m.accountName)}</div>
                   <div class="muted">${esc(m.bankName)} · <code>${esc(m.accountNumber || acctNum)}</code> · Fraud Shield: <span class="badge ${riskCls}">${esc(risk)}</span></div>
                 </div>
-                <button type="button" class="fx-btn select-recipient-btn" data-name="${esc(m.accountName)}" data-bank="${esc(m.bankName)}" data-acct="${esc(m.accountNumber || acctNum)}" style="background:var(--forest);color:#fff;border-color:var(--forest)">Select</button>
+                <button type="button" class="fx-btn select-recipient-btn" data-name="${esc(m.accountName)}" data-bank="${esc(m.bankName)}" data-code="${esc(m.bankCode || "")}" data-acct="${esc(m.accountNumber || acctNum)}" data-risk="${esc(risk)}" style="background:var(--forest);color:#fff;border-color:var(--forest)">Select &amp; Pay</button>
               </div>
             `;
           }).join("")}
@@ -394,14 +418,169 @@
       `;
     }
 
+    function openPaymentDrawer(container, recipient) {
+      let box = container.querySelector(".pay-drawer-slot");
+      if (!box) {
+        box = document.createElement("div");
+        box.className = "pay-drawer-slot";
+        container.appendChild(box);
+      }
+      const isRisky = /high|critical|blocked/i.test(recipient.risk || "");
+      const defaultAmt = lastExtractedAmount && Number(lastExtractedAmount) >= 100 ? Math.round(Number(lastExtractedAmount)) : 5000;
+      const defaultNote = lastExtractedNote || `Payment to ${recipient.name}`;
+      const uiKey = (proximKeyInput?.value || "").trim();
+      const modeHint = uiKey.startsWith("prx_live_")
+        ? "LIVE MODE · Real NIBSS transfer via Proxim"
+        : uiKey
+          ? "SANDBOX MODE · Proxim Sandbox API"
+          : "DEMO SIMULATION · Zero live funds moved (paste prx_live_ key for real payout)";
+
+      box.innerHTML = `
+        <div class="pay-box">
+          <h3>
+            <span>Send Money to ${esc(recipient.name)}</span>
+            <span class="badge ok">${esc(recipient.bank)}</span>
+          </h3>
+          <div class="muted" style="margin-bottom:8px">
+            Account: <code>${esc(recipient.acct)}</code> · Bank Code: <code>${esc(recipient.code || "NIBSS")}</code> · Fraud Shield: <strong>${esc(recipient.risk || "clear")}</strong>
+          </div>
+          <div class="muted" style="margin-bottom:10px;font-weight:600;color:var(--forest)">${esc(modeHint)}</div>
+
+          <label class="muted" style="font-weight:700">Amount (NGN ₦)</label>
+          <input type="number" class="pay-field pay-amt-input" min="100" step="100" value="${defaultAmt}" />
+          <div class="fixtures" style="margin-top:6px">
+            ${[1000, 5000, 10000, 25000].map(v => `<button type="button" class="fx-btn amt-chip" data-amt="${v}">₦${v.toLocaleString()}</button>`).join("")}
+          </div>
+
+          <div class="pay-row">
+            <div>
+              <label class="muted" style="font-weight:700">Narration / Note</label>
+              <input type="text" class="pay-field pay-note-input" value="${esc(defaultNote)}" maxlength="120" />
+            </div>
+            <div>
+              <label class="muted" style="font-weight:700">4-Digit PIN (Stop-Before-Pay Gate)</label>
+              <input type="password" class="pay-field pay-pin-input" placeholder="e.g. 1234" maxlength="12" inputmode="numeric" />
+            </div>
+          </div>
+
+          ${isRisky ? `<label class="row" style="color:var(--danger);font-weight:700"><input type="checkbox" class="pay-fraud-ack" /> I understand Proxim Fraud Shield flagged this account and want to proceed anyway</label>` : ""}
+
+          <div class="muted pay-fee-line" style="margin-top:10px"></div>
+          <button type="button" class="btn pay-submit-btn">Authorize &amp; Send ₦${defaultAmt.toLocaleString()}</button>
+          <div class="pay-error muted" style="color:var(--danger);margin-top:8px;font-weight:600"></div>
+        </div>
+      `;
+
+      const amtInput = box.querySelector(".pay-amt-input");
+      const noteInput = box.querySelector(".pay-note-input");
+      const pinInput = box.querySelector(".pay-pin-input");
+      const feeLine = box.querySelector(".pay-fee-line");
+      const submitBtn = box.querySelector(".pay-submit-btn");
+      const errEl = box.querySelector(".pay-error");
+
+      const refreshQuote = () => {
+        const a = Math.max(0, Number(amtInput.value) || 0);
+        const fee = a >= 100 ? Math.min(500, Math.max(50, Math.round(a * 0.005))) : 0;
+        feeLine.innerHTML = a >= 100
+          ? `Route: <strong>Dedicated Naira VA → NIBSS NIP</strong> · Est. Fee: <strong>₦${fee.toLocaleString()}</strong> · Total: <strong>₦${(a + fee).toLocaleString()}</strong>`
+          : `Enter at least ₦100 to continue.`;
+        submitBtn.textContent = a >= 100 ? `Authorize & Send ₦${a.toLocaleString()}` : "Enter Amount";
+      };
+      refreshQuote();
+      amtInput.addEventListener("input", refreshQuote);
+      box.querySelectorAll(".amt-chip").forEach(ch => {
+        ch.addEventListener("click", () => { amtInput.value = ch.dataset.amt; refreshQuote(); });
+      });
+
+      submitBtn.addEventListener("click", async () => {
+        errEl.textContent = "";
+        const amountNgn = Number(amtInput.value);
+        const pin = pinInput.value.trim();
+        const ack = box.querySelector(".pay-fraud-ack")?.checked || false;
+        if (!Number.isFinite(amountNgn) || amountNgn < 100) {
+          errEl.textContent = "Enter at least ₦100.";
+          return;
+        }
+        if (!/^\d{4,12}$/.test(pin)) {
+          errEl.textContent = "Enter a 4-digit Transaction PIN to confirm payment.";
+          return;
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Authorizing & routing via Proxim...";
+        try {
+          const resp = await fetch("/api/payout", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              accountNumber: recipient.acct,
+              bankCode: recipient.code,
+              bankName: recipient.bank,
+              accountName: recipient.name,
+              amountNgn,
+              narration: noteInput.value.trim(),
+              pin,
+              fraudRiskLevel: recipient.risk,
+              fraudAcknowledged: ack,
+              proximApiKey: (proximKeyInput?.value || "").trim() || undefined,
+            }),
+          });
+          const data = await resp.json();
+          if (!resp.ok || !data.success) {
+            errEl.textContent = data.error || "Payout could not be completed.";
+            submitBtn.disabled = false;
+            refreshQuote();
+            return;
+          }
+          const rc = data.receipt;
+          box.innerHTML = `
+            <div class="receipt">
+              <div class="receipt-head">
+                <div style="font-size:11px;letter-spacing:0.08em;font-weight:700;opacity:0.85">${esc(rc.modeLabel)}</div>
+                <div class="receipt-amt">₦${Number(rc.amountNgn).toLocaleString("en-NG", { minimumFractionDigits: 2 })}</div>
+                <div style="font-size:13px;color:#a7f3d0">✅ Payment Authorized &amp; Routed</div>
+              </div>
+              <div class="receipt-body">
+                <div class="receipt-line"><span class="muted">Recipient</span><strong>${esc(rc.recipientName)}</strong></div>
+                <div class="receipt-line"><span class="muted">Bank</span><strong>${esc(rc.bankName)} (${esc(rc.bankCode)})</strong></div>
+                <div class="receipt-line"><span class="muted">Account Number</span><code>${esc(rc.accountNumber)}</code></div>
+                <div class="receipt-line"><span class="muted">Smart Route</span><span>${esc(rc.rail)}</span></div>
+                <div class="receipt-line"><span class="muted">Fee / Total Debit</span><strong>₦${Number(rc.feeNgn).toLocaleString()} / ₦${Number(rc.totalDebitNgn).toLocaleString()}</strong></div>
+                <div class="receipt-line"><span class="muted">Narration</span><span>${esc(rc.narration)}</span></div>
+                <div class="receipt-line"><span class="muted">Reference</span><code>${esc(rc.reference)}</code></div>
+                <div class="receipt-line"><span class="muted">Idempotency-Key</span><code>${esc(rc.idempotencyKey)}</code></div>
+                <div class="receipt-line"><span class="muted">Timestamp</span><span>${new Date(rc.timestamp).toLocaleString()}</span></div>
+              </div>
+              <div class="receipt-actions">
+                <button type="button" class="fx-btn" onclick="window.print()">Print / Save Receipt</button>
+                <a class="fx-btn" href="https://proximfi.xyz/app/" target="_blank" rel="noopener" style="text-decoration:none;background:var(--forest);color:#fff;border-color:var(--forest)">Open Proxim App &rarr;</a>
+              </div>
+            </div>
+          `;
+        } catch (e) {
+          errEl.textContent = `Request error: ${e.message}`;
+          submitBtn.disabled = false;
+          refreshQuote();
+        }
+      });
+    }
+
     function bindNibssChips() {
       resultArea.querySelectorAll(".select-recipient-btn").forEach(btn => {
         btn.addEventListener("click", () => {
+          resultArea.querySelectorAll(".select-recipient-btn").forEach(b => {
+            b.textContent = "Select & Pay";
+            b.style.background = "var(--forest)";
+          });
           btn.textContent = "Selected ✓";
           btn.style.background = "#0f766e";
-          const parent = btn.closest(".acct");
-          const st = parent?.querySelector(".nibss-status");
-          if (st) st.innerHTML = `✅ Recipient locked for PIN confirmation: <strong>${esc(btn.dataset.name)}</strong> (${esc(btn.dataset.bank)} · <code>${esc(btn.dataset.acct)}</code>)`;
+          const parent = btn.closest(".acct") || resultArea;
+          openPaymentDrawer(parent, {
+            name: btn.dataset.name,
+            bank: btn.dataset.bank,
+            code: btn.dataset.code,
+            acct: btn.dataset.acct,
+            risk: btn.dataset.risk || "clear",
+          });
         });
       });
 

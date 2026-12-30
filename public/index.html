@@ -150,8 +150,12 @@
           Require visible ID expiry date (required for AED / Global accounts)
         </label>
         <div style="margin-top:14px">
-          <div class="muted" style="font-weight:700">Live NIBSS Auto-Resolve &amp; Fraud Shield (optional):</div>
-          <input type="password" id="proximKeyInput" placeholder="Paste prx_live_... or prx_test_... key (kept in browser session only)" style="width:100%;margin-top:6px;padding:9px 12px;border-radius:10px;border:1px solid var(--border);font-size:12px" />
+          <div class="muted" style="font-weight:700">Live NIBSS Auto-Resolve &amp; Fraud Shield (paste Proxim key):</div>
+          <input type="password" id="proximKeyInput" placeholder="Paste prx_live_... (real NIBSS names) or prx_test_... (Sandbox)" style="width:100%;margin-top:6px;padding:9px 12px;border-radius:10px;border:1px solid var(--border);font-size:12px" />
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <input type="text" id="quickAcctInput" placeholder="Quick NIBSS test: 10-digit account (e.g. 8175802032)" maxlength="10" style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid var(--border);font-size:12px" />
+            <button type="button" class="fx-btn" id="quickResolveBtn" style="white-space:nowrap">Find Holders</button>
+          </div>
         </div>
         <div style="margin-top:14px">
           <div class="muted" style="font-weight:700">Or test a bundled Track 01 fixture:</div>
@@ -322,37 +326,7 @@
         `;
 
         if (Array.isArray(dec.candidates) && dec.candidates.length) {
-          html += dec.candidates.map(c => {
-            const badge = c.nibssVerified
-              ? `<span class="badge ok">${c.autoDetectedBank ? "NIBSS Auto-Detected ✅" : "NIBSS Verified ✅"}</span>`
-              : c.checksum?.checked
-                ? (c.checksum.valid ? `<span class="badge ok">CBN Checksum OK</span>` : `<span class="badge bad">CBN Checksum Failed</span>`)
-                : `<span class="badge warn">Bank Unresolved</span>`;
-            const fraud = c.sandboxVerification?.fraudShield;
-            const fraudTag = fraud?.checked
-              ? ` · Fraud Shield: <strong>${esc(fraud.riskLevel || "clear")}</strong>`
-              : "";
-            const likelyHtml = (!c.nibssVerified && Array.isArray(c.likelyBanks) && c.likelyBanks.length)
-              ? `<div class="acct-sub" style="margin-top:8px">Likely Nigerian banks (CBN NUBAN math — tap to verify via NIBSS):<div class="fixtures" style="margin-top:6px">${c.likelyBanks.slice(0, 6).map(b =>
-                  `<button type="button" class="fx-btn nibss-chip" data-acct="${esc(c.accountNumber)}" data-nip="${esc(b.nipCode)}" data-bank="${esc(b.name)}">${esc(b.name)}</button>`
-                ).join("")}<button type="button" class="fx-btn nibss-chip" data-acct="${esc(c.accountNumber)}" data-nip="" data-bank="">Auto-Detect All (NIBSS)</button></div><div class="nibss-status muted" style="margin-top:6px"></div></div>`
-              : (!c.nibssVerified && c.isTenDigits)
-                ? `<div class="acct-sub" style="margin-top:8px"><button type="button" class="fx-btn nibss-chip" data-acct="${esc(c.accountNumber)}" data-nip="${esc(c.nipCode || "")}" data-bank="${esc(c.bankName || "")}">Verify via Live NIBSS</button><div class="nibss-status muted" style="margin-top:6px"></div></div>`
-                : "";
-            return `
-              <div class="acct">
-                <div class="acct-top">
-                  <span>${esc(c.bankName || "Unknown Bank")} · <code>${esc(c.accountNumber || c.raw)}</code></span>
-                  ${badge}
-                </div>
-                <div class="acct-sub">
-                  ${c.verifiedName ? `NIBSS Holder: <strong>${esc(c.verifiedName)}</strong>` : `Extracted Name: <strong>${esc(c.extractedName || "Not shown")}</strong>`}
-                  · Legibility: ${esc(c.legibility)}${fraudTag}
-                </div>
-                ${likelyHtml}
-              </div>
-            `;
-          }).join("");
+          html += dec.candidates.map(c => renderCandidateCard(c)).join("");
         }
 
         html += `<h3 style="font-size:13px;margin:14px 0 8px">Raw VisionPsy2-850M JSON</h3><pre>${esc(JSON.stringify(res.rawExtraction, null, 2))}</pre>`;
@@ -366,16 +340,77 @@
       }
     });
 
+    function renderHolderMatchesHtml(matches, acctNum) {
+      if (!Array.isArray(matches) || !matches.length) return "";
+      return `
+        <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px">
+          <div class="muted" style="font-weight:700;margin-bottom:6px">Verified NIBSS Account Holders for <code>${esc(acctNum)}</code> — choose exact recipient:</div>
+          ${matches.map((m, idx) => {
+            const risk = m.fraudCheck?.riskLevel || "clear";
+            const riskCls = /high|critical|blocked/i.test(risk) ? "bad" : /med|warn/i.test(risk) ? "warn" : "ok";
+            return `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border:1px solid #cce3d8;border-radius:10px;background:#f0faf5;margin-bottom:6px">
+                <div>
+                  <div style="font-weight:700;font-size:14px;color:var(--forest)">${esc(m.accountName)}</div>
+                  <div class="muted">${esc(m.bankName)} · <code>${esc(m.accountNumber || acctNum)}</code> · Fraud Shield: <span class="badge ${riskCls}">${esc(risk)}</span></div>
+                </div>
+                <button type="button" class="fx-btn select-recipient-btn" data-name="${esc(m.accountName)}" data-bank="${esc(m.bankName)}" data-acct="${esc(m.accountNumber || acctNum)}" style="background:var(--forest);color:#fff;border-color:var(--forest)">Select</button>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    function renderCandidateCard(c) {
+      const matches = Array.isArray(c.resolvedMatches) ? c.resolvedMatches : [];
+      const badge = matches.length > 0
+        ? `<span class="badge ok">${matches.length > 1 ? `${matches.length} NIBSS Holders Found` : "NIBSS Verified ✅"}</span>`
+        : c.checksum?.checked
+          ? (c.checksum.valid ? `<span class="badge ok">CBN Checksum OK</span>` : `<span class="badge bad">CBN Checksum Failed</span>`)
+          : `<span class="badge warn">Bank Unresolved</span>`;
+      const holdersHtml = renderHolderMatchesHtml(matches, c.accountNumber);
+      const chipsHtml = c.isTenDigits
+        ? `<div class="acct-sub" style="margin-top:8px">${matches.length ? "Try another Nigerian bank via NIBSS:" : "Probe matching Nigerian banks via live NIBSS:"}<div class="fixtures" style="margin-top:6px"><button type="button" class="fx-btn nibss-chip" data-acct="${esc(c.accountNumber)}" data-nip="" data-bank="">⚡ Auto-Detect All Banks (NIBSS)</button>${(c.likelyBanks || []).slice(0, 6).map(b =>
+            `<button type="button" class="fx-btn nibss-chip" data-acct="${esc(c.accountNumber)}" data-nip="${esc(b.nipCode)}" data-bank="${esc(b.name)}">${esc(b.name)}</button>`
+          ).join("")}</div><div class="nibss-status muted" style="margin-top:6px">${c.apiError ? `⚠️ ${esc(c.apiError)}` : ""}</div></div>`
+        : "";
+      return `
+        <div class="acct">
+          <div class="acct-top">
+            <span>${esc(c.bankName || "Unknown Bank")} · <code>${esc(c.accountNumber || c.raw)}</code></span>
+            ${badge}
+          </div>
+          <div class="acct-sub">
+            ${c.verifiedName ? `Primary NIBSS Holder: <strong>${esc(c.verifiedName)}</strong>` : `Extracted Name: <strong>${esc(c.extractedName || "Not shown")}</strong>`}
+            · Legibility: ${esc(c.legibility)}
+          </div>
+          ${holdersHtml}
+          ${chipsHtml}
+        </div>
+      `;
+    }
+
     function bindNibssChips() {
+      resultArea.querySelectorAll(".select-recipient-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          btn.textContent = "Selected ✓";
+          btn.style.background = "#0f766e";
+          const parent = btn.closest(".acct");
+          const st = parent?.querySelector(".nibss-status");
+          if (st) st.innerHTML = `✅ Recipient locked for PIN confirmation: <strong>${esc(btn.dataset.name)}</strong> (${esc(btn.dataset.bank)} · <code>${esc(btn.dataset.acct)}</code>)`;
+        });
+      });
+
       resultArea.querySelectorAll(".nibss-chip").forEach(btn => {
         btn.addEventListener("click", async () => {
           const card = btn.closest(".acct");
           const statusEl = card?.querySelector(".nibss-status");
           const acct = btn.dataset.acct;
           const nipCode = btn.dataset.nip || null;
-          const bankLabel = btn.dataset.bank || "Smart Auto-Detect";
+          const bankLabel = btn.dataset.bank || "All Matching Banks";
           const apiKey = proximKeyInput.value.trim();
-          if (statusEl) statusEl.textContent = `Resolving ${acct} via Proxim NIBSS (${bankLabel})...`;
+          if (statusEl) statusEl.textContent = `Probing ${acct} across Nigerian banks via Proxim NIBSS (${bankLabel})...`;
           try {
             const r = await fetch("/api/resolve-bank", {
               method: "POST",
@@ -383,16 +418,21 @@
               body: JSON.stringify({ accountNumber: acct, nipCode, proximApiKey: apiKey || undefined }),
             }).then(x => x.json());
             if (r.mode === "local_deterministic") {
-              if (statusEl) statusEl.innerHTML = `⚠️ Paste a Proxim API key (<code>prx_live_...</code> or <code>prx_test_...</code>) in the field on the left to query live NIBSS.`;
+              if (statusEl) statusEl.innerHTML = `⚠️ Paste a Proxim API key (<code>prx_live_...</code> for real Nigerian holder names, or <code>prx_test_...</code> for Sandbox) on the left first.`;
               return;
             }
-            if (r.bankResolved?.verified) {
-              const fraud = r.fraudShield?.checked ? ` · Fraud Shield: <strong>${esc(r.fraudShield.riskLevel || "clear")}</strong>` : "";
+            if (r.apiError) {
+              if (statusEl) statusEl.innerHTML = `❌ NIBSS API error: ${esc(r.apiError)}`;
+              return;
+            }
+            const matches = Array.isArray(r.resolvedMatches) ? r.resolvedMatches : [];
+            if (matches.length > 0) {
               if (statusEl) {
-                statusEl.innerHTML = `✅ <strong>${esc(r.bankResolved.accountName)}</strong> (${esc(r.bankResolved.bankName || bankLabel)})${fraud}`;
+                statusEl.innerHTML = renderHolderMatchesHtml(matches, acct);
+                bindNibssChips();
               }
             } else {
-              if (statusEl) statusEl.textContent = `❌ Could not resolve ${acct} at ${bankLabel}. Try another matching bank chip or check the digits.`;
+              if (statusEl) statusEl.textContent = `❌ No active NIBSS account holder found for ${acct} at ${bankLabel}.`;
             }
           } catch (e) {
             if (statusEl) statusEl.textContent = `❌ NIBSS request failed: ${e.message}`;
@@ -400,6 +440,46 @@
         });
       });
     }
+
+    document.getElementById("quickResolveBtn")?.addEventListener("click", async () => {
+      const acct = (document.getElementById("quickAcctInput")?.value || "").replace(/\D/g, "");
+      if (acct.length !== 10) {
+        resultArea.innerHTML = `<div class="verdict stop"><span>Enter a valid 10-digit Nigerian account number</span></div>`;
+        return;
+      }
+      resultArea.innerHTML = `<p class="muted">Probing matching Nigerian banks via NIBSS for <code>${esc(acct)}</code>...</p>`;
+      try {
+        const r = await fetch("/api/resolve-bank", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accountNumber: acct, proximApiKey: proximKeyInput.value.trim() || undefined }),
+        }).then(x => x.json());
+        const matches = Array.isArray(r.resolvedMatches) ? r.resolvedMatches : [];
+        const cardData = {
+          accountNumber: acct,
+          isTenDigits: true,
+          bankName: matches[0]?.bankName || null,
+          verifiedName: matches[0]?.accountName || null,
+          nibssVerified: matches.length > 0,
+          resolvedMatches: matches,
+          likelyBanks: r.likelyBanks || [],
+          apiError: r.apiError || (r.mode === "local_deterministic" ? "Add a Proxim API key (prx_live_... or prx_test_...) on the left to fetch live NIBSS holder names." : null),
+          legibility: "manual",
+        };
+        const vText = matches.length > 1 ? "DISAMBIGUATE_MULTIPLE_ACCOUNTS" : matches.length === 1 ? "NIBSS_HOLDER_VERIFIED" : "STOP_BANK_UNRESOLVED";
+        const vCls = matches.length === 1 ? "ok" : "warn";
+        resultArea.innerHTML = `
+          <div class="verdict ${vCls}">
+            <span>${vText}</span>
+            <span style="font-size:12px">${esc(r.mode || "nibss")}</span>
+          </div>
+          ${renderCandidateCard(cardData)}
+        `;
+        bindNibssChips();
+      } catch (e) {
+        resultArea.innerHTML = `<div class="verdict stop"><span>NIBSS Lookup Failed</span></div><p class="muted">${esc(e.message)}</p>`;
+      }
+    });
   </script>
 </body>
 </html>

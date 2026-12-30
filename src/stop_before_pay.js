@@ -142,7 +142,7 @@ export function sanitizeAccountCandidate(rawAccount, bankHint = null) {
  *  - If bank is unknown or direct resolve misses -> POST /api/v1/naira/banks/smart-resolve (auto-detects NIBSS bank!)
  *  - Works cleanly offline with local CBN NUBAN math when no Proxim API key is configured.
  */
-export async function verifyWithProximSandbox({ bankCode, nipCode, accountNumber, accountName, apiKeyOverride } = {}) {
+export async function verifyWithProximSandbox({ bankCode, nipCode, bankHint, accountNumber, accountName, apiKeyOverride } = {}) {
   const apiKey = String(apiKeyOverride || process.env.PROXIM_API_KEY || process.env.PROXIM_SANDBOX_API_KEY || "").trim();
   const apiBase = String(process.env.PROXIM_API_BASE || "https://proximfi.xyz/api/v1").trim().replace(/\/+$/, "");
 
@@ -150,8 +150,9 @@ export async function verifyWithProximSandbox({ bankCode, nipCode, accountNumber
     return {
       mode: "local_deterministic",
       bankResolved: null,
-      smartMatches: [],
-      fraudShield: { checked: false, riskLevel: "unknown", note: "Add a Proxim API key (prx_live_ or prx_test_) to run live NIBSS bank resolve & Fraud Shield." },
+      resolvedMatches: [],
+      apiError: null,
+      fraudShield: { checked: false, riskLevel: "unknown", note: "Add a Proxim API key (prx_live_ or prx_test_) to run live NIBSS multi-bank name enquiry & Fraud Shield." },
     };
   }
 
@@ -162,11 +163,34 @@ export async function verifyWithProximSandbox({ bankCode, nipCode, accountNumber
   const isLiveKey = apiKey.startsWith("prx_live_");
   const modeTag = isLiveKey ? "proxim_live_nibss" : "proxim_sandbox";
 
-  let bankResolved = null;
-  let smartMatches = [];
+  const resolvedMatches = [];
+  const seenKey = new Set();
+  let apiError = null;
   let fraudShield = { checked: false, riskLevel: "unknown" };
 
-  // 1. Direct NIBSS resolve when we know the bank's 6-digit NIP code
+  const addMatch = (m) => {
+    const acctName = cleanNullableStr(m?.accountName || m?.account_name);
+    if (!acctName) return;
+    const bCode = String(m?.bankCode || m?.bank_code || "").trim();
+    const bName = cleanNullableStr(m?.bankName || m?.bank_name) || "Verified Bank";
+    const dedup = `${bCode || bName.toLowerCase()}:${acctName.toLowerCase()}`;
+    if (seenKey.has(dedup)) return;
+    seenKey.add(dedup);
+    resolvedMatches.push({
+      verified: true,
+      autoDetected: Boolean(m?.autoDetected),
+      bankCode: bCode || null,
+      bankName: bName,
+      accountNumber,
+      accountName: acctName,
+      fraudCheck: m?.fraudCheck || null,
+    });
+    if (m?.fraudCheck && !fraudShield.checked) {
+      fraudShield = { checked: true, ...m.fraudCheck };
+    }
+  };
+
+  // 1. Direct NIBSS resolve if a specific bank's 6-digit NIP code is known
   const resolveCode = nipCode || bankCode || null;
   if (resolveCode && /^\d{10}$/.test(accountNumber)) {
     try {
@@ -178,56 +202,56 @@ export async function verifyWithProximSandbox({ bankCode, nipCode, accountNumber
       });
       if (r.ok) {
         const d = await r.json();
-        const acctName = cleanNullableStr(d.accountName || d.account_name);
-        if (acctName) {
-          bankResolved = {
-            verified: true,
-            accountName: acctName,
-            bankName: cleanNullableStr(d.bankName || d.bank_name),
-            bankCode: d.bankCode || resolveCode,
-            fraudCheck: d.fraudCheck || null,
-          };
-          if (d.fraudCheck) fraudShield = { checked: true, ...d.fraudCheck };
-        }
+        addMatch({
+          bankCode: d.bankCode || resolveCode,
+          bankName: d.bankName || d.bank_name || bankHint,
+          accountName: d.accountName || d.account_name,
+          fraudCheck: d.fraudCheck || null,
+        });
+      } else if (r.status === 401 || r.status === 403) {
+        const errJson = await r.json().catch(() => ({}));
+        apiError = errJson.error || `Proxim API rejected key (HTTP ${r.status})`;
       }
     } catch (err) {
-      bankResolved = { verified: false, error: err.message };
+      apiError = err.message;
     }
   }
 
-  // 2. NIBSS Smart Auto-Resolve whenever bank was unknown OR direct resolve didn't match!
-  if ((!bankResolved || !bankResolved.verified) && /^\d{10}$/.test(accountNumber)) {
+  // 2. ALWAYS run multi-bank NIBSS smart-resolve when no specific bank was verified (or bank was unknown)
+  // so every bank matching this 10-digit account returns its verified account holder name!
+  if (!apiError && /^\d{10}$/.test(accountNumber) && (!resolveCode || resolvedMatches.length === 0)) {
     try {
       const r = await fetch(`${apiBase}/naira/banks/smart-resolve`, {
         method: "POST",
         headers,
-        signal: AbortSignal.timeout(15000),
-        body: JSON.stringify({ accountNumber, maxProbe: 6 }),
+        signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({
+          accountNumber,
+          maxProbe: 10,
+          ...(cleanNullableStr(bankHint) ? { bankHint: cleanNullableStr(bankHint) } : {}),
+        }),
       });
       if (r.ok) {
         const d = await r.json();
         const matches = Array.isArray(d.matches) ? d.matches : [];
-        smartMatches = matches;
-        if (matches.length > 0) {
-          const top = matches[0];
-          bankResolved = {
-            verified: true,
-            autoDetected: true,
-            accountName: cleanNullableStr(top.accountName),
-            bankName: cleanNullableStr(top.bankName),
-            bankCode: top.bankCode || null,
-            fraudCheck: top.fraudCheck || null,
-          };
-          if (top.fraudCheck) fraudShield = { checked: true, ...top.fraudCheck };
+        for (const m of matches) {
+          addMatch({ ...m, autoDetected: true });
         }
+      } else if (r.status === 401 || r.status === 403) {
+        const errJson = await r.json().catch(() => ({}));
+        apiError = errJson.error || `Proxim API rejected key (HTTP ${r.status})`;
+      } else {
+        const errJson = await r.json().catch(() => ({}));
+        apiError = errJson.error || `NIBSS smart-resolve returned HTTP ${r.status}`;
       }
     } catch (err) {
-      if (!bankResolved) bankResolved = { verified: false, error: err.message };
+      apiError = err.message;
     }
   }
 
   // 3. Dedicated Fraud Shield check if not already bundled in resolve response
-  if (!fraudShield.checked && /^\d{10}$/.test(accountNumber)) {
+  if (!apiError && !fraudShield.checked && /^\d{10}$/.test(accountNumber)) {
+    const first = resolvedMatches[0] || null;
     try {
       const r = await fetch(`${apiBase}/risk/check-recipient`, {
         method: "POST",
@@ -235,9 +259,9 @@ export async function verifyWithProximSandbox({ bankCode, nipCode, accountNumber
         signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
           type: "bank",
-          bankCode: bankResolved?.bankCode || resolveCode || undefined,
+          bankCode: first?.bankCode || resolveCode || undefined,
           accountNumber,
-          accountName: bankResolved?.accountName || cleanNullableStr(accountName) || undefined,
+          accountName: first?.accountName || cleanNullableStr(accountName) || undefined,
         }),
       });
       if (r.ok) {
@@ -249,7 +273,8 @@ export async function verifyWithProximSandbox({ bankCode, nipCode, accountNumber
     }
   }
 
-  return { mode: modeTag, bankResolved, smartMatches, fraudShield };
+  const bankResolved = resolvedMatches[0] || (apiError ? { verified: false, error: apiError } : null);
+  return { mode: modeTag, bankResolved, resolvedMatches, smartMatches: resolvedMatches, apiError, fraudShield };
 }
 
 function parseNumericAmount(val) {
@@ -333,16 +358,19 @@ export async function evaluateStopBeforePay({ mode, extracted, options = {} }) {
       ? await verifyWithProximSandbox({
           bankCode: clean.bankCode,
           nipCode: clean.nipCode,
+          bankHint: clean.bankName,
           accountNumber: clean.accountNumber,
           accountName: extractedAcctName,
           apiKeyOverride: options?.proximApiKey,
         })
-      : { mode: "skipped_invalid_digits", bankResolved: null, smartMatches: [], fraudShield: { checked: false, riskLevel: "unknown" } };
+      : { mode: "skipped_invalid_digits", bankResolved: null, resolvedMatches: [], smartMatches: [], apiError: null, fraudShield: { checked: false, riskLevel: "unknown" } };
 
-    // If live NIBSS smart-resolve identified the bank & holder name, hydrate them cleanly!
+    // If live NIBSS smart-resolve identified multiple bank holders for the SAME 10-digit account,
+    // keep ALL verified holders in `resolvedMatches[]` so the sender can pick the exact person!
+    const resolvedMatches = Array.isArray(live.resolvedMatches) ? live.resolvedMatches : [];
     const resolvedBankName = cleanNullableStr(live.bankResolved?.bankName) || clean.bankName;
     const resolvedBankCode = live.bankResolved?.bankCode || clean.nipCode || clean.bankCode;
-    const nibssVerified = Boolean(live.bankResolved?.verified);
+    const nibssVerified = resolvedMatches.length > 0 || Boolean(live.bankResolved?.verified);
 
     candidates.push({
       ...clean,
@@ -350,6 +378,8 @@ export async function evaluateStopBeforePay({ mode, extracted, options = {} }) {
       bankCode: resolvedBankCode,
       nibssVerified,
       autoDetectedBank: Boolean(live.bankResolved?.autoDetected),
+      resolvedMatches,
+      apiError: live.apiError || null,
       extractedName: extractedAcctName,
       verifiedName: cleanNullableStr(live.bankResolved?.accountName),
       legibility: cleanNullableStr(rawItem?.legibility) || "clear",
@@ -427,6 +457,15 @@ export async function evaluateStopBeforePay({ mode, extracted, options = {} }) {
       ` Add a Proxim API key (prx_live_ or prx_test_) to auto-detect the bank live via NIBSS smart-resolve.`
     );
   }
+  const multiHolderCandidates = candidates.filter((c) => Array.isArray(c.resolvedMatches) && c.resolvedMatches.length > 1);
+  if (multiHolderCandidates.length > 0) {
+    const mc = multiHolderCandidates[0];
+    reasons.push(`${mc.resolvedMatches.length} verified account holders matched ${mc.accountNumber} across different Nigerian banks — choose the exact recipient below before paying.`);
+  }
+  const apiErrors = candidates.map((c) => c.apiError).filter(Boolean);
+  for (const ae of apiErrors) {
+    if (!reasons.includes(ae)) reasons.push(`NIBSS API note: ${ae}`);
+  }
   if (candidates.length + handles.length > 1) {
     reasons.push(`${candidates.length + handles.length} distinct payment destinations detected on this image — user must explicitly pick one.`);
   }
@@ -441,7 +480,7 @@ export async function evaluateStopBeforePay({ mode, extracted, options = {} }) {
   else if (extracted?.image_quality === "severe_blur" || extracted?.confidence === "low" || blurryAccounts.length > 0) verdict = "STOP_LOW_CONFIDENCE_BLUR";
   else if (extracted?.has_crossed_out_or_conflicting_totals || (arithmeticCheck && !arithmeticCheck.matches)) verdict = "STOP_AMOUNT_MISMATCH";
   else if (unresolvedBankAccounts.length > 0 && unresolvedBankAccounts.length === candidates.length && handles.length === 0) verdict = "STOP_BANK_UNRESOLVED";
-  else if (candidates.length + handles.length > 1) verdict = "DISAMBIGUATE_MULTIPLE_ACCOUNTS";
+  else if (candidates.length + handles.length > 1 || multiHolderCandidates.length > 0) verdict = "DISAMBIGUATE_MULTIPLE_ACCOUNTS";
 
   const parsedAmount = parseNumericAmount(extracted?.amount);
   return {

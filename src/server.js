@@ -5,6 +5,8 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { checkVisionPsyHealth } from "./visionpsy_client.js";
 import { runAgentPipeline } from "./agent_pipeline.js";
+import { handleChatTurn } from "./chat_agent.js";
+import { getOrCreateSession, resetSession, fetchProximLiveContext } from "./proxim_data.js";
 import {
   transcribeWithTranscribePsy,
   checkTranscribePsyHealth,
@@ -99,6 +101,70 @@ export function createServer() {
           sandboxConnected: Boolean(keySet) || !disabled,
           nibssMode: keySet.startsWith("prx_live_") ? "live_nibss" : keySet ? "sandbox" : disabled ? "local_only" : "public_live_nibss",
         });
+      }
+
+      if (req.method === "GET" && pathname === "/api/wallet") {
+        const sessionId = url.searchParams.get("sessionId") || "default";
+        const session = getOrCreateSession(sessionId);
+        const context = await fetchProximLiveContext(session);
+        return sendJson(res, 200, { success: true, ...context });
+      }
+
+      if (req.method === "POST" && pathname === "/api/chat/reset") {
+        const body = await readJsonBody(req);
+        const session = resetSession(body?.sessionId || "default");
+        const context = await fetchProximLiveContext(session);
+        return sendJson(res, 200, { success: true, context });
+      }
+
+      if (req.method === "POST" && pathname === "/api/chat") {
+        const body = await readJsonBody(req);
+        const images = [];
+
+        const pushFixture = (fname) => {
+          const safe = path.basename(String(fname));
+          const full = path.join(FIXTURES_DIR, safe);
+          if (!fs.existsSync(full)) return false;
+          images.push({
+            buffer: fs.readFileSync(full),
+            mimeType: safe.endsWith(".png") ? "image/png" : "image/jpeg",
+          });
+          return true;
+        };
+
+        if (Array.isArray(body?.fixtureFiles) && body.fixtureFiles.length > 0) {
+          for (const f of body.fixtureFiles.slice(0, 4)) {
+            if (!pushFixture(f)) return sendJson(res, 404, { success: false, error: `Fixture not found: ${f}` });
+          }
+        } else if (body?.fixtureFile) {
+          if (!pushFixture(body.fixtureFile)) return sendJson(res, 404, { success: false, error: "Fixture not found" });
+          if (body?.secondaryFixtureFile && !pushFixture(body.secondaryFixtureFile)) {
+            return sendJson(res, 404, { success: false, error: "Secondary fixture not found" });
+          }
+        } else if (Array.isArray(body?.images) && body.images.length > 0) {
+          for (const item of body.images.slice(0, 4)) {
+            const raw = typeof item === "string" ? item : item?.base64 || item?.imageBase64;
+            if (!raw) continue;
+            const mt = detectMime(raw, (typeof item === "object" && item?.mimeType) || "image/jpeg");
+            images.push({ buffer: Buffer.from(stripDataUrl(raw), "base64"), mimeType: mt });
+          }
+        } else if (body?.imageBase64) {
+          const mt1 = detectMime(body.imageBase64, body?.mimeType || "image/jpeg");
+          images.push({ buffer: Buffer.from(stripDataUrl(body.imageBase64), "base64"), mimeType: mt1 });
+          if (body?.secondaryImageBase64) {
+            const mt2 = detectMime(body.secondaryImageBase64, body?.secondaryMimeType || "image/jpeg");
+            images.push({ buffer: Buffer.from(stripDataUrl(body.secondaryImageBase64), "base64"), mimeType: mt2 });
+          }
+        }
+
+        const turn = await handleChatTurn({
+          sessionId: body?.sessionId || "default",
+          message: body?.message || "",
+          images,
+          multiPass: body?.multiPass !== false,
+          hintMode: body?.hintMode || null,
+        });
+        return sendJson(res, 200, { success: true, ...turn });
       }
 
       if (req.method === "POST" && pathname === "/api/transcribe") {

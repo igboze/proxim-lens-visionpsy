@@ -232,7 +232,7 @@ export async function verifyWithProximSandbox({ bankCode, nipCode, bankHint, acc
       const r = await fetch(smartEndpoint, {
         method: "POST",
         headers,
-        signal: AbortSignal.timeout(22000),
+        signal: AbortSignal.timeout(35000),
         body: JSON.stringify({
           accountNumber,
           maxProbe: 10,

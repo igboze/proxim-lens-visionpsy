@@ -9,6 +9,8 @@ import { extractJsonFromModelOutput } from "../src/visionpsy_client.js";
 import { analyzeImageForensics } from "../src/pixel_forensics.js";
 import { runAgentPipeline } from "../src/agent_pipeline.js";
 import { parseVoicePaymentIntent, bindVoiceIntentToHolders } from "../src/transcribepsy_client.js";
+import { inferVisionMode, handleChatTurn } from "../src/chat_agent.js";
+import { resetSession } from "../src/proxim_data.js";
 import { createServer } from "../src/server.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -492,5 +494,96 @@ describe("Proxim Lens · QVAC VisionPsy2 & Stop-Before-Pay Guard", () => {
     assert.equal(bound.autoSelected, true);
     assert.equal(bound.matchedHolder.accountName, "Igboze Iboh Igboze");
     assert.equal(bound.matchedHolder.bankCode, "090567");
+  });
+
+  test("13. Zero-UI Auto-Router infers exact vision mode from image count & natural text (zero mode tabs)", () => {
+    assert.equal(inferVisionMode({ text: "", imageCount: 2 }), "kyc_front_back");
+    assert.equal(inferVisionMode({ text: "Is this bank alert fake?", imageCount: 1 }), "receipt_audit");
+    assert.equal(inferVisionMode({ text: "Check my national ID expiry for KYC", imageCount: 1 }), "kyc_precheck");
+    assert.equal(inferVisionMode({ text: "Pay this supplier invoice", imageCount: 1 }), "invoice");
+    assert.equal(inferVisionMode({ text: "Pay 5,000 to this counter sign", imageCount: 1 }), "store_sign");
+    assert.equal(inferVisionMode({ text: "", imageCount: 1 }), "auto_vision");
+  });
+
+  test("14. End-to-end Buttonless AI Banking flow: unlabeled photo -> disambiguation -> amount -> masked PIN -> Receipt & balance update", async () => {
+    const sid = "test_zero_ui_flow";
+    resetSession(sid);
+    const boardImg = fs.readFileSync(path.join(FIXTURES_DIR, "02_multi_bank_board.jpg"));
+
+    // Turn 1: User drops unlabeled photo with zero text -> auto_vision classifies as store_sign with 2 valid accounts
+    const t1 = await handleChatTurn({
+      sessionId: sid,
+      message: "",
+      images: [{ buffer: boardImg, mimeType: "image/jpeg" }],
+      vlmRunner: async ({ mode }) => {
+        assert.equal(mode, "auto_vision");
+        return {
+          runtime: "mock",
+          model: "VisionPsy2-850M",
+          latencyMs: 900,
+          parsed: {
+            scene_type: "store_sign",
+            store_name: "VI Gadgets",
+            accounts: [
+              { account_number: "8175802032", bank_name: "OPay", account_name: "VI Gadgets OPay", legibility: "clear" },
+              { account_number: "0110000001", bank_name: "GTBank", account_name: "VI Gadgets GTB", legibility: "clear" },
+            ],
+            proxim_handles: ["@vigadgets"],
+            image_quality: "sharp",
+            confidence: "high",
+            unreadable: false,
+          },
+        };
+      },
+    });
+    assert.equal(t1.state, "awaiting_recipient_choice");
+    assert.equal(t1.proof.mode, "store_sign");
+    assert.equal(t1.proof.privacyAudit.imageBytesSentToCloudLlms, 0);
+    assert.equal(t1.card.holders.length, 2);
+
+    // Turn 2: User replies naturally by bank name
+    const t2 = await handleChatTurn({ sessionId: sid, message: "OPay" });
+    assert.equal(t2.state, "awaiting_amount");
+
+    // Turn 3: User states amount & narration
+    const t3 = await handleChatTurn({ sessionId: sid, message: "5,000 for charger" });
+    assert.equal(t3.state, "awaiting_pin");
+    assert.equal(t3.card.amountNgn, 5000);
+    assert.equal(t3.card.feeNgn, 50);
+
+    // Turn 4: User types 4-digit PIN directly in chat -> Receipt + live wallet debit (250,000 - 5,050 = 244,950)
+    const t4 = await handleChatTurn({ sessionId: sid, message: "1234" });
+    assert.equal(t4.state, "idle");
+    assert.equal(t4.maskUserInput, true);
+    assert.equal(t4.card.type, "receipt");
+    assert.equal(t4.card.receipt.recipientName, "VI Gadgets OPay");
+    assert.equal(t4.context.wallet.ngnBalance, 244950);
+
+    // Turn 5: User asks about balance & privacy
+    const t5 = await handleChatTurn({ sessionId: sid, message: "Did my photo leave my phone?" });
+    assert.equal(t5.card.privacyTotals.imagesProcessedLocally, 1);
+    assert.equal(t5.card.privacyTotals.imageBytesSentToCloudLlms, 0);
+  });
+
+  test("15. HTTP POST /api/chat and GET /api/wallet serve conversational banking cleanly", async () => {
+    const appSrv = createServer();
+    await new Promise((r) => appSrv.listen(0, "127.0.0.1", r));
+    const port = appSrv.address().port;
+    try {
+      const w = await fetch(`http://127.0.0.1:${port}/api/wallet?sessionId=http_chat_test`).then((r) => r.json());
+      assert.equal(w.success, true);
+      assert.equal(w.wallet.ngnBalance, 250000);
+
+      const chat = await fetch(`http://127.0.0.1:${port}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId: "http_chat_test", message: "What is my balance and dollar rate?" }),
+      }).then((r) => r.json());
+      assert.equal(chat.success, true);
+      assert.equal(chat.card.type, "wallet_summary");
+      assert.match(chat.reply, /250,000/);
+    } finally {
+      appSrv.close();
+    }
   });
 });

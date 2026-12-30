@@ -168,6 +168,60 @@ Return ONLY valid JSON — no markdown, no commentary:
 Rules:
 - Look carefully for fake-alert generator hallmarks: inconsistent font/size/alignment on the amount or recipient name, blurry patch behind edited text, "Pending" styled like "Successful", missing or fake session ID, or watermark text like "DEMO"/"PRANK"/"FAKE".
 - Even if a screenshot looks clean, remind the merchant to verify actual credit before releasing high-value goods.`,
+
+  auto_vision: `You are Proxim, a private local AI banking assistant powered by QVAC VisionPsy2.
+
+First classify what this image is ("store_sign" | "invoice" | "receipt_audit" | "kyc_precheck"), then extract the matching fields in ONE JSON object.
+
+Return ONLY valid JSON — no markdown, no commentary:
+{
+  "scene_type": "store_sign" | "invoice" | "receipt_audit" | "kyc_precheck",
+  "store_name": "<shop/vendor name or null>",
+  "accounts": [
+    {
+      "account_number": "<exact digits if visible>",
+      "bank_name": "<bank or fintech name, or null>",
+      "account_name": "<holder name, or null>",
+      "legibility": "clear" | "partial" | "blurry"
+    }
+  ],
+  "proxim_handles": ["<@username if visible>"],
+  "recipient_name": "<payee name on invoice/receipt, or null>",
+  "recipient_account": "<account number on invoice/receipt, or null>",
+  "recipient_bank": "<bank on invoice/receipt, or null>",
+  "amount": <numeric amount if shown, else null>,
+  "currency": "<NGN | USD | GBP | EUR | null>",
+  "line_items": [],
+  "has_crossed_out_or_conflicting_totals": false,
+  "bank_or_app": "<bank app if transfer receipt, else null>",
+  "claimed_amount": <numeric amount if receipt, else null>,
+  "sender_name": "<sender if receipt, else null>",
+  "reference": "<session/invoice reference, or null>",
+  "status_text": "<status if receipt, else null>",
+  "tamper_signals": [],
+  "suspected_fake": false,
+  "risk_level": "low" | "medium" | "high",
+  "document_type_detected": "<national_id | passport | drivers_license | null>",
+  "blur_level": "sharp" | "mild_blur" | "severe_blur",
+  "glare_detected": false,
+  "cropped_edges": false,
+  "expiry_date_visible": false,
+  "expiry_date": "<YYYY-MM-DD if ID card, else null>",
+  "issues": [],
+  "ready_for_submission": false,
+  "image_quality": "sharp" | "mild_blur" | "severe_blur" | "glare",
+  "ambiguity_notes": [],
+  "confidence": "high" | "medium" | "low",
+  "unreadable": false
+}
+
+Rules:
+- ALWAYS use real JSON null (never "null").
+- Choose "kyc_precheck" for any government ID, NIN slip, passport, or driver's license.
+- Choose "receipt_audit" for any mobile bank transfer alert or completed payment receipt screenshot.
+- Choose "invoice" for any itemized bill, handwritten receipt with line items, or supplier invoice.
+- Choose "store_sign" for any shop counter sign, POS placard, wall board, or plain bank account screenshot.
+- NEVER invent smudged digits, expiry dates, or totals.`,
 });
 
 export function extractJsonFromModelOutput(rawText) {

@@ -1,15 +1,22 @@
-# Proxim Lens · Neuro-Symbolic See-to-Pay Agent (Powered by Tether QVAC)
+# Proxim Zero-UI · Buttonless AI Banking (Powered by Tether QVAC)
 
 > **VisionPsy Hackathon: Build Agents That See — Track 01 (Everyday Apps)**
-> A **local-first, zero-pixel-leak financial vision + voice agent** powered by **Tether QVAC `VisionPsy2-850M` + `TranscribePsy2-0.6B`** that pushes compact on-device models beyond single-shot limits with **deterministic pixel forensics, autonomous multi-pass zoom/re-read self-correction, native multi-image reasoning, live multi-bank NIBSS holder verification, Fraud Shield, and a PIN-gated payout flow**.
+> **Buttonless Mobile & Webapp AI Banking** — no mode tabs, no bank dropdowns, no developer clutter. Just **Text, Voice, and Image Upload** powered 100% locally by **Tether QVAC `VisionPsy2-850M` + `TranscribePsy2-0.6B`**, wrapped in **neuro-symbolic pixel forensics, autonomous multi-pass self-correction, native multi-image reasoning, and live Proxim banking rails (NIBSS multi-bank verification + Fraud Shield + masked PIN-in-chat receipts)**.
 
 ---
 
 ## Why This Exists (The Everyday Problem)
 
-Across Nigeria and emerging markets, millions of everyday payments happen by reading a **printed bank placard taped to a shop counter**, a **forwarded WhatsApp bank screenshot**, or a **handwritten supplier invoice** — while merchants lose billions every year to **forged "Fake Bank Alert" transfer screenshots**, and users hate uploading sensitive **government IDs (KYC)** to cloud LLM APIs (`OpenAI` / `Gemini`).
+Across Nigeria and emerging markets, everyday banking still forces people to tap through 6 nested menus, manually type error-prone 10-digit bank numbers from a **counter placard or handwritten bill**, guess whether a customer's **"Bank Alert" screenshot is forged**, or upload **sensitive government IDs (KYC)** to cloud LLM APIs (`OpenAI` / `Gemini`).
 
-**Proxim Lens** keeps **100% of visual and voice perception on-device** using Tether's open-weights QVAC stack — while wrapping compact 850M inference in deterministic pixel forensics and financial verification so **zero image bytes ever touch a cloud LLM** and **zero money ever moves without verified NIBSS holder selection + human PIN confirmation**.
+**Proxim Zero-UI** replaces menus and forms with **one natural conversational screen (Mobile + Webapp)** — where **100% of vision and voice stays on-device** (`0 image bytes` sent to any cloud LLM), while Proxim's APIs silently enrich every conversation with **real live Nigerian NIBSS holder verification, Recipient Fraud Shield, live FX/savings rates, and PIN-gated payouts**.
+
+### Pure Conversational Flows (Zero Buttons, Zero Mode Tabs)
+- **Snap & Pay (Counter Signs & Screenshots):** Drop any shop placard or bank screenshot + speak/type *"Pay ₦5,000 for lunch"* (or drop the photo with **no text at all**). `VisionPsy2-850M` auto-classifies the scene, verifies real NIBSS account holders + Fraud Shield via Proxim, asks which holder if multiple match, masks your 4-digit PIN right in chat, and renders a live **Forest & Gold Proxim Payment Receipt** while updating your wallet balance.
+- **Messy Handwritten Bills & Blurry Signs:** If Pass 1 drops a bottom-margin bank footer, the agent autonomously zooms & sharpens the bottom 48% strip in Pass 2 (`footer_zoom`), recovers the account, catches crossed-out total conflicts (`₦52,000 → ₦48,500`), and pauses naturally to ask the exact agreed amount.
+- **Merchant Anti-Scam ("Is This Bank Alert Real?"):** Drop a customer's transfer screenshot → local `VisionPsy2-850M` flags font/weight mismatches, patched amounts, fake session IDs, and impossible dates before goods leave the shop.
+- **Private 1- or 2-Image Local KYC Pre-Check:** Drop Front + Back of an ID → local `VisionPsy2-850M` + pixel flash-glare sensors cross-check both sides, MRZ, sharpness, and expiry date (**100% air-gapped — 0 bytes leave the device**).
+- **Pure Text / Voice Banking:** Ask *"What's my balance?"*, *"Dollar rate?"*, *"Send ₦5,000 to 9987939447"*, or *"Did my photo leave my phone?"* right in the same thread.
 
 ---
 
@@ -90,10 +97,10 @@ VISIONPSY_RUNTIME=qvac_sdk npm start
 ```bash
 cp .env.example .env
 
-npm test              # 12/12 unit & integration tests (forensics, multi-pass, multi-image, voice, PIN gate)
+npm test              # 15/15 unit & integration tests (Zero-UI chat, forensics, multi-pass, multi-image, voice, PIN gate)
 npm run eval          # 8/8 offline deterministic Track 01 benchmark (<1s, 0 cloud image bytes)
 npm run eval:ablation # LIVE head-to-head Single-Shot vs. Neuro-Symbolic Multi-Pass on VisionPsy2-850M
-npm start             # Open interactive Playground at http://127.0.0.1:3090
+npm start             # Open Proxim Zero-UI Mobile/Webapp at http://127.0.0.1:3090
 ```
 
 *(Optional: point `TRANSCRIBEPSY_BASE_URL=http://127.0.0.1:8081/v1` at a local `qvac/TranscribePsy2-0.6B-ggufs` server for on-device speech-to-text, or use the built-in browser `SpeechRecognition` / sample voice chips immediately!)*

@@ -227,6 +227,27 @@ export async function runAgentPipeline({
   // ── STEP 2: Pass 1 — QVAC VisionPsy2-850M Local Inference ──────────────────
   const pass1Out = await vlmRunner({ mode, images });
   let workingExtraction = structuredClone(pass1Out.parsed || {});
+  let resolvedMode = mode;
+  if (mode === "auto_vision") {
+    const rawScene = String(workingExtraction?.scene_type || "").toLowerCase().trim();
+    if (["store_sign", "invoice", "receipt_audit", "kyc_precheck"].includes(rawScene)) {
+      resolvedMode = rawScene;
+    } else if (workingExtraction?.document_type_detected && /id|passport|license|permit/i.test(String(workingExtraction.document_type_detected))) {
+      resolvedMode = "kyc_precheck";
+    } else if (workingExtraction?.suspected_fake || (Array.isArray(workingExtraction?.tamper_signals) && workingExtraction.tamper_signals.length > 0)) {
+      resolvedMode = "receipt_audit";
+    } else if (workingExtraction?.has_crossed_out_or_conflicting_totals || (Array.isArray(workingExtraction?.line_items) && workingExtraction.line_items.length > 0)) {
+      resolvedMode = "invoice";
+    } else {
+      resolvedMode = "store_sign";
+    }
+    agentTrace.push({
+      step: "auto_scene_router",
+      status: "ok",
+      summary: `Zero-UI VisionPsy2 auto-classified image as '${resolvedMode}' (no mode tab needed).`,
+    });
+  }
+  const effectiveMode = resolvedMode;
   let totalVlmLatencyMs = pass1Out.latencyMs || 0;
   let passCount = 1;
 
@@ -240,9 +261,9 @@ export async function runAgentPipeline({
   // ── STEP 3: Autonomous Multi-Pass Self-Correction & Forensics Fusion ───────
   if (multiPass && primaryForensics.available) {
     // Trigger A: Footer Zoom Rescue (invoices missing bottom bank account OR multi-bank signs missing @handle)
-    const invoiceMissingAcct = mode === "invoice" && !cleanNullableStr(workingExtraction?.recipient_account) && primaryForensics.blurLevel !== "severe_blur";
+    const invoiceMissingAcct = effectiveMode === "invoice" && !cleanNullableStr(workingExtraction?.recipient_account) && primaryForensics.blurLevel !== "severe_blur";
     const signMissingAcctOrHandle =
-      mode === "store_sign" &&
+      effectiveMode === "store_sign" &&
       primaryForensics.blurLevel !== "severe_blur" &&
       (
         (!Array.isArray(workingExtraction?.accounts) || workingExtraction.accounts.length === 0) ||
@@ -264,7 +285,7 @@ export async function runAgentPipeline({
           });
           passCount += 1;
           totalVlmLatencyMs += pass2Out.latencyMs || 0;
-          const { merged, recoveredSomething } = mergeRecoveredFooter(mode, workingExtraction, pass2Out.parsed);
+          const { merged, recoveredSomething } = mergeRecoveredFooter(effectiveMode, workingExtraction, pass2Out.parsed);
           workingExtraction = merged;
           agentTrace.push({
             step: "autonomous_pass_2_footer_zoom",
@@ -286,7 +307,7 @@ export async function runAgentPipeline({
     }
 
     // Trigger B: Blurred/Glared Checksum Failure Re-Read (enhance contrast & sharpen full frame)
-    if (mode === "store_sign" && Array.isArray(workingExtraction?.accounts) && workingExtraction.accounts.length > 0 && passCount === 1) {
+    if (effectiveMode === "store_sign" && Array.isArray(workingExtraction?.accounts) && workingExtraction.accounts.length > 0 && passCount === 1) {
       const firstCand = sanitizeAccountCandidate(workingExtraction.accounts[0]?.account_number, workingExtraction.accounts[0]?.bank_name);
       const hasChecksumMismatch = firstCand.checksum?.checked && !firstCand.checksum?.valid;
       if (hasChecksumMismatch && (primaryForensics.blurLevel === "mild_blur" || primaryForensics.glareDetected)) {
@@ -331,7 +352,7 @@ export async function runAgentPipeline({
     }
 
     // Trigger C: Neuro-Symbolic Forensics Override (Pixel Sensor Overrides Overconfident 850M Flags!)
-    if (mode === "kyc_precheck") {
+    if (effectiveMode === "kyc_precheck") {
       const notes = Array.isArray(workingExtraction.issues) ? [...workingExtraction.issues] : [];
       if (primaryForensics.glareDetected && !workingExtraction.glare_detected) {
         workingExtraction.glare_detected = true;
@@ -349,7 +370,7 @@ export async function runAgentPipeline({
         notes.push(`Pixel forensics override: objective Laplacian sharpness=${primaryForensics.sharpnessScore} confirms severe blur.`);
       }
       workingExtraction.issues = notes;
-    } else if (mode === "store_sign" || mode === "invoice") {
+    } else if (effectiveMode === "store_sign" || effectiveMode === "invoice") {
       if (primaryForensics.blurLevel === "severe_blur" && workingExtraction.image_quality !== "severe_blur") {
         workingExtraction.image_quality = "severe_blur";
         workingExtraction.confidence = "low";
@@ -368,9 +389,9 @@ export async function runAgentPipeline({
 
   // ── STEP 4: Final Stop-Before-Pay + Multi-Bank NIBSS + Voice Intent Binding ─
   const decision =
-    mode === "kyc_front_back" || mode === "receipt_audit"
-      ? evaluateMultiImageMode({ mode, extracted: workingExtraction, forensicsList, options })
-      : await evaluateStopBeforePay({ mode, extracted: workingExtraction, options });
+    effectiveMode === "kyc_front_back" || effectiveMode === "receipt_audit"
+      ? evaluateMultiImageMode({ mode: effectiveMode, extracted: workingExtraction, forensicsList, options })
+      : await evaluateStopBeforePay({ mode: effectiveMode, extracted: workingExtraction, options });
 
   // Bind optional Voice Intent (TranscribePsy / local speech) to verified holders!
   let voiceBinding = null;
@@ -410,7 +431,8 @@ export async function runAgentPipeline({
   };
 
   return {
-    mode,
+    mode: effectiveMode,
+    requestedMode: mode,
     vision: {
       runtime: pass1Out.runtime,
       model: path.basename(String(pass1Out.model || "VisionPsy2-850M")),

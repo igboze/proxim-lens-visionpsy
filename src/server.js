@@ -6,7 +6,16 @@ import { fileURLToPath } from "node:url";
 import { checkVisionPsyHealth } from "./visionpsy_client.js";
 import { runAgentPipeline } from "./agent_pipeline.js";
 import { handleChatTurn } from "./chat_agent.js";
-import { getOrCreateSession, resetSession, fetchProximLiveContext } from "./proxim_data.js";
+import {
+  getOrCreateSession,
+  resetSession,
+  fetchProximLiveContext,
+  getProximAppApiBase,
+  getProximServerKey,
+  prepareLiveNairaPayout,
+  confirmLiveProximAction,
+  executeServerKeyPayout,
+} from "./proxim_data.js";
 import {
   transcribeWithTranscribePsy,
   checkTranscribePsyHealth,
@@ -96,6 +105,8 @@ export function createServer() {
         return sendJson(res, 200, {
           ok: true,
           service: "proxim-lens-visionpsy",
+          liveMode: true,
+          proximAppApiBase: getProximAppApiBase(),
           vision,
           transcribePsy,
           sandboxConnected: Boolean(keySet) || !disabled,
@@ -106,7 +117,7 @@ export function createServer() {
       if (req.method === "GET" && pathname === "/api/wallet") {
         const sessionId = url.searchParams.get("sessionId") || "default";
         const session = getOrCreateSession(sessionId);
-        const context = await fetchProximLiveContext(session);
+        const context = await fetchProximLiveContext(session, { includeTransactions: true });
         return sendJson(res, 200, { success: true, ...context });
       }
 
@@ -255,94 +266,99 @@ export function createServer() {
             ? body.idempotencyKey.trim()
             : `plens_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
 
-        const apiKey = String(body?.proximApiKey || process.env.PROXIM_API_KEY || process.env.PROXIM_SANDBOX_API_KEY || "").trim();
-        const apiBase = String(process.env.PROXIM_API_BASE || "https://proximfi.xyz/api/v1").trim().replace(/\/+$/, "");
-        const feeNgn = Math.min(500, Math.max(50, Math.round(amountNgn * 0.005)));
-        const nowIso = new Date().toISOString();
-
-        // Real Live / Sandbox execution through Proxim Unified Smart Naira Payout when API key is present
-        if (apiKey) {
-          const isLive = apiKey.startsWith("prx_live_");
+        // 1. Live signed-in Proxim consumer session (Email OTP + PIN) -> POST /actions/payout.ngn/intent + /confirm
+        const sessionId = body?.sessionId ? String(body.sessionId) : null;
+        const session = sessionId ? getOrCreateSession(sessionId) : null;
+        if (session?.auth?.accessToken) {
           try {
-            const upstream = await fetch(`${apiBase}/payouts/naira`, {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${apiKey}`,
-                "Content-Type": "application/json",
-                "Idempotency-Key": idempotencyKey,
-              },
-              signal: AbortSignal.timeout(25000),
-              body: JSON.stringify({
-                amountNgn,
-                bankCode,
-                accountNumber,
-                accountName,
-                narration,
-                pin,
-              }),
+            const intent = await prepareLiveNairaPayout(session, {
+              amountNgn,
+              bankCode,
+              bankName,
+              accountNumber,
+              accountName,
+              narration,
             });
-            const data = await upstream.json().catch(() => ({}));
-            if (!upstream.ok || data?.success === false) {
-              return sendJson(res, upstream.status || 400, {
+            if (intent?.approvalMode === "passkey") {
+              return sendJson(res, 403, {
                 success: false,
-                mode: isLive ? "proxim_live" : "proxim_sandbox",
-                code: data?.code || "payout_failed",
-                error: data?.error || data?.message || `Proxim payout returned HTTP ${upstream.status}`,
-                upstream: data,
+                code: "passkey_required",
+                error: "Your Proxim account has a hardware Passkey registered. Confirm this live payout inside the Proxim App.",
+                intent: {
+                  challengeId: intent.challengeId,
+                  summary: intent.summary,
+                  fraudCheck: intent.fraudCheck || null,
+                },
               });
             }
+            const confirmed = await confirmLiveProximAction(session, {
+              challengeId: intent.challengeId,
+              pin,
+            });
+            const feeNgn = Number(confirmed.feeNgn ?? 0);
             return sendJson(res, 200, {
               success: true,
-              mode: isLive ? "proxim_live" : "proxim_sandbox",
+              mode: "proxim_live",
               receipt: {
-                reference: data.reference || data.transferId || data.withdrawalId || idempotencyKey,
+                reference: confirmed.orderId || confirmed.transferId || confirmed.withdrawalId || confirmed.txHash || intent.challengeId,
                 idempotencyKey,
-                status: data.status || (isLive ? "processing" : "completed"),
-                modeLabel: isLive ? "LIVE NIBSS TRANSFER" : "PROXIM SANDBOX PAID",
-                recipientName: accountName,
-                bankName: bankName || bankCode,
+                status: confirmed.status || "submitted",
+                modeLabel: confirmed.status === "consolidating_to_naira"
+                  ? "LIVE PROXIM SMART SPLIT · TOPPING UP & SENDING"
+                  : "LIVE PROXIM TRANSFER",
+                recipientName: confirmed.recipientName || accountName,
+                bankName: confirmed.bankName || bankName || bankCode,
                 bankCode,
-                accountNumber,
-                amountNgn,
-                feeNgn: Number.isFinite(Number(data.feeNgn)) ? Number(data.feeNgn) : feeNgn,
-                totalDebitNgn: amountNgn + (Number.isFinite(Number(data.feeNgn)) ? Number(data.feeNgn) : feeNgn),
-                rail: data.rail || data.route || "Proxim Smart Naira Payout",
-                narration,
-                timestamp: nowIso,
+                accountNumber: confirmed.accountNumber || accountNumber,
+                amountNgn: Number(confirmed.amountNgn || amountNgn),
+                feeNgn,
+                totalDebitNgn: Number(confirmed.totalDeductedNgn || (Number(confirmed.amountNgn || amountNgn) + feeNgn)),
+                rail: confirmed.fundingMode || confirmed.rail || "Proxim Smart Router",
+                narration: confirmed.narration || narration,
+                timestamp: new Date().toISOString(),
               },
-              upstream: data,
+              upstream: confirmed,
             });
           } catch (err) {
-            return sendJson(res, 502, { success: false, error: `Could not reach Proxim payout API: ${err.message}` });
+            return sendJson(res, err.status || 400, {
+              success: false,
+              mode: "proxim_live",
+              code: err.code || "payout_failed",
+              error: err.message,
+            });
           }
         }
 
-        // Zero-config Judge / Demo Simulation (no live funds moved, mirrors exact POST /api/v1/payouts/naira contract)
-        const simRef = `PRX-LENS-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
-        return sendJson(res, 200, {
-          success: true,
-          mode: "demo_simulation",
-          receipt: {
-            reference: simRef,
-            idempotencyKey,
-            status: "simulated_completed",
-            modeLabel: "DEMO SIMULATION · NO LIVE FUNDS MOVED",
-            recipientName: accountName,
-            bankName: bankName || bankCode,
-            bankCode,
-            accountNumber,
-            amountNgn,
-            feeNgn,
-            totalDebitNgn: amountNgn + feeNgn,
-            rail: "Dedicated Naira VA → NIBSS NIP (Smart Route)",
-            narration,
-            timestamp: nowIso,
-          },
-          apiPreview: {
-            endpoint: `${apiBase}/payouts/naira`,
-            headers: { "Idempotency-Key": idempotencyKey },
-            body: { amountNgn, bankCode, accountNumber, accountName, narration, pin: "****" },
-          },
+        // 2. Direct live/sandbox Proxim API key execution (zero dummy simulation!)
+        const apiKey = String(body?.proximApiKey || getProximServerKey() || "").trim();
+        if (apiKey) {
+          try {
+            const out = await executeServerKeyPayout({
+              accountNumber,
+              bankCode,
+              bankName,
+              accountName,
+              amountNgn,
+              narration,
+              pin,
+              idempotencyKey,
+              apiKeyOverride: apiKey,
+            });
+            return sendJson(res, 200, { success: true, ...out });
+          } catch (err) {
+            return sendJson(res, err.status || 502, {
+              success: false,
+              code: err.code || "payout_failed",
+              error: err.message,
+            });
+          }
+        }
+
+        // 3. ZERO dummy/simulated receipts — require real Proxim authentication
+        return sendJson(res, 401, {
+          success: false,
+          code: "auth_required",
+          error: "Sign in to your Proxim account (or configure PROXIM_API_KEY) to send live payouts. Dummy/simulated payouts are disabled.",
         });
       }
 

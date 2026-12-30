@@ -1,7 +1,7 @@
 # Proxim Zero-UI · Buttonless AI Banking (Powered by Tether QVAC)
 
 > **VisionPsy Hackathon: Build Agents That See — Track 01 (Everyday Apps)**
-> **Buttonless Mobile & Webapp AI Banking** — no mode tabs, no bank dropdowns, no developer clutter. Just **Text, Voice, and Image Upload** powered 100% locally by **Tether QVAC `VisionPsy2-850M` + `TranscribePsy2-0.6B`**, wrapped in **neuro-symbolic pixel forensics, autonomous multi-pass self-correction, native multi-image reasoning, and live Proxim banking rails (NIBSS multi-bank verification + Fraud Shield + masked PIN-in-chat receipts)**.
+> **100% Live Buttonless Mobile & Webapp AI Banking (Zero Dummy Values)** — no mode tabs, no bank dropdowns, no developer clutter, no fake demo balances or simulated receipts. Just **Text, Voice, and Image Upload** powered 100% locally by **Tether QVAC `VisionPsy2-850M` + `TranscribePsy2-0.6B`**, wrapped in **neuro-symbolic pixel forensics, autonomous multi-pass self-correction, native multi-image reasoning, and live Proxim consumer banking rails (`https://proximfi.xyz/api/app/v1` + live NIBSS multi-bank verification + Fraud Shield + Live Ledger Fake-Alert Cross-Check + real PIN-confirmed transfers)**.
 
 ---
 
@@ -9,14 +9,15 @@
 
 Across Nigeria and emerging markets, everyday banking still forces people to tap through 6 nested menus, manually type error-prone 10-digit bank numbers from a **counter placard or handwritten bill**, guess whether a customer's **"Bank Alert" screenshot is forged**, or upload **sensitive government IDs (KYC)** to cloud LLM APIs (`OpenAI` / `Gemini`).
 
-**Proxim Zero-UI** replaces menus and forms with **one natural conversational screen (Mobile + Webapp)** — where **100% of vision and voice stays on-device** (`0 image bytes` sent to any cloud LLM), while Proxim's APIs silently enrich every conversation with **real live Nigerian NIBSS holder verification, Recipient Fraud Shield, live FX/savings rates, and PIN-gated payouts**.
+**Proxim Zero-UI** replaces menus and forms with **one natural conversational screen (Mobile + Webapp)** — where **100% of vision and voice stays on-device** (`0 image bytes` sent to any cloud LLM), while Proxim's live consumer APIs (`https://proximfi.xyz/api/app/v1`) connect **real Email OTP + PIN sign-in right inside chat, real unified balances (Nombank Naira VA + Global Fiat + On-Chain USDC + Savings), real live NIBSS holder verification, Recipient Fraud Shield, live Fake-Alert ledger cross-checking, and real payouts**.
 
-### Pure Conversational Flows (Zero Buttons, Zero Mode Tabs)
-- **Snap & Pay (Counter Signs & Screenshots):** Drop any shop placard or bank screenshot + speak/type *"Pay ₦5,000 for lunch"* (or drop the photo with **no text at all**). `VisionPsy2-850M` auto-classifies the scene, verifies real NIBSS account holders + Fraud Shield via Proxim, asks which holder if multiple match, masks your 4-digit PIN right in chat, and renders a live **Forest & Gold Proxim Payment Receipt** while updating your wallet balance.
+### Pure Conversational Flows (Zero Buttons, Zero Mode Tabs, Zero Dummy Data)
+- **Conversational Live Sign-In (Right Inside Chat):** Type your email (or tap *Sign in to Proxim*) → receive a real **6-digit Proxim Email OTP** → enter your existing **4-digit Proxim PIN** (masked automatically in chat; or pick a PIN to create a brand-new live wallet) → live balances, FX rates, savings APY, and transaction history load immediately with automatic token refresh.
+- **Snap & Pay (Counter Signs & Screenshots):** Drop any shop placard or bank screenshot + speak/type *"Pay ₦5,000 for lunch"* (or drop the photo with **no text at all**). `VisionPsy2-850M` auto-classifies the scene, verifies real live NIBSS account holders + Fraud Shield via Proxim, asks which holder if multiple match, locks a real Proxim quote (`POST /actions/payout.ngn/intent`), masks your 4-digit PIN right in chat, and executes live via `POST /actions/confirm` (or opens Passkey approval in Proxim if your account has a hardware passkey — zero fake receipts!).
 - **Messy Handwritten Bills & Blurry Signs:** If Pass 1 drops a bottom-margin bank footer, the agent autonomously zooms & sharpens the bottom 48% strip in Pass 2 (`footer_zoom`), recovers the account, catches crossed-out total conflicts (`₦52,000 → ₦48,500`), and pauses naturally to ask the exact agreed amount.
-- **Merchant Anti-Scam ("Is This Bank Alert Real?"):** Drop a customer's transfer screenshot → local `VisionPsy2-850M` flags font/weight mismatches, patched amounts, fake session IDs, and impossible dates before goods leave the shop.
-- **Private 1- or 2-Image Local KYC Pre-Check:** Drop Front + Back of an ID → local `VisionPsy2-850M` + pixel flash-glare sensors cross-check both sides, MRZ, sharpness, and expiry date (**100% air-gapped — 0 bytes leave the device**).
-- **Pure Text / Voice Banking:** Ask *"What's my balance?"*, *"Dollar rate?"*, *"Send ₦5,000 to 9987939447"*, or *"Did my photo leave my phone?"* right in the same thread.
+- **Merchant Anti-Scam ("Is This Bank Alert Real?") + Live Ledger Cross-Check:** Drop a customer's transfer screenshot → local `VisionPsy2-850M` flags font/weight mismatches, patched amounts, fake session IDs, and impossible dates **AND** cross-checks the claimed amount/reference against your **live Proxim incoming transaction ledger** before goods leave the shop.
+- **Private 1- or 2-Image Local KYC Pre-Check:** Drop Front + Back of an ID → local `VisionPsy2-850M` + pixel flash-glare sensors cross-check both sides, MRZ, sharpness, and expiry date alongside your live Proxim KYC tier (**100% air-gapped — 0 image bytes leave the device**).
+- **Pure Text / Voice Banking:** Ask *"What's my balance?"*, *"Dollar rate?"*, *"Switch to business"*, *"Send ₦5,000 to @username"*, *"Send ₦5,000 to 9987939447"*, or *"Did my photo leave my phone?"* right in the same thread.
 
 ---
 
@@ -35,9 +36,10 @@ Most VLM demos send 1 image → get 1 JSON string → stop. When we ran real CPU
 3. **Full QVAC Multi-Model Stack (`VisionPsy2-850M` + `TranscribePsy2-0.6B` "Snap + Speak"):**
    - Connects to local `qvac/TranscribePsy2-0.6B-ggufs` (`TRANSCRIBEPSY_BASE_URL` via `/v1/audio/transcriptions`) with zero-config local browser `SpeechRecognition` fallback (`src/transcribepsy_client.js`).
    - Say *"Pay ₦5,000 to the Flutterwave account for lunch"* while snapping a counter sign → the Voice-to-Payment Intent Binder automatically matches the verified NIBSS holder, pre-fills amount & narration, and **halts at the 4-digit PIN Stop-Before-Pay gate**.
-4. **Live "Zero-Pixel-Leak" Privacy Audit + Zero-Config Multi-Bank NIBSS + PIN-Gated Payout Receipt:**
+4. **Live "Zero-Pixel-Leak" Privacy Audit + 100% Live Proxim Consumer Banking (Zero Dummy Data):**
    - Every response reports exact byte telemetry (`imageBytesProcessedLocally` vs `imageBytesSentToCloudLlms: 0` vs `externalNibssPayloadBytes`).
-   - Works **out-of-the-box with zero API key setup**: queries Proxim's public rate-limited NIBSS smart-resolve (`https://proximfi.xyz/api/v1/public/naira/smart-resolve`) across matching Nigerian banks (including `OPay`, `Moniepoint`, `GTBank`, `Flutterwave MFB (090567)`, `Nombank MFB (090645)`, `Paystack-Titan`, `Access`, `Zenith`, `Kuda`, `PalmPay`), displays every verified holder + **Proxim Fraud Shield** status, lets the user pick the exact recipient, enter amount + **4-digit Transaction PIN**, and generates a **Forest & Gold Payment Receipt** (with real `POST /api/v1/payouts/naira` routing when a `prx_live_` or `prx_test_` key is supplied).
+   - **Live Multi-Bank NIBSS works even before sign-in**: queries Proxim's public rate-limited NIBSS smart-resolve (`https://proximfi.xyz/api/v1/public/naira/smart-resolve`) across matching Nigerian banks (`OPay`, `Moniepoint`, `GTBank`, `Flutterwave MFB (090567)`, `Nombank MFB (090645)`, `Paystack-Titan`, `Access`, `Zenith`, `Kuda`, `PalmPay`) and surfaces every verified holder + **Proxim Fraud Shield** status.
+   - **100% Live Proxim Consumer Account (`https://proximfi.xyz/api/app/v1`):** Sign in conversationally via Email OTP + 4-digit PIN (or create a live wallet in 30 seconds) to pull real unified balances, live FX/savings APY, live incoming ledger verification for Fake Bank Alerts, `@username` P2P transfers, and real PIN-confirmed Naira payouts (`POST /actions/payout.ngn/intent` → `POST /actions/confirm`). Unauthenticated `POST /api/payout` returns `401 auth_required` — dummy balances and simulated demo receipts are completely removed.
 
 ---
 
@@ -131,13 +133,13 @@ We ran a **real, live local ablation benchmark** (`npm run eval:ablation`) on th
 
 ---
 
-## 2-Minute Demo Video Shot List (Zero Login Required)
+## 2-Minute Demo Video Shot List
 
-1. **`0:00–0:18` The Everyday Pain & Zero-Cloud Privacy:** Paying at a Nigerian shop counter or verifying a customer's bank alert today forces error-prone manual typing or cloud PII uploads. Show the **Zero-Pixel-Leak Proof Bar** (`0 cloud image bytes`).
-2. **`0:18–0:52` Snap + Speak → Live Multi-Bank NIBSS → PIN-Gated Receipt:** Drop a counter screenshot (e.g. `9987939447` or Fixture 1), speak *"Pay ₦5,000 to Flutterwave for lunch"* → watch local `VisionPsy2-850M` + live NIBSS resolve real verified account holders + Fraud Shield → voice auto-selects holder & pre-fills amount → enter 4-digit PIN → Forest & Gold Payment Receipt.
-3. **`0:52–1:25` Pushing QVAC Beyond Single-Shot (Live Ablation on Fixture 5 & 6):** Flip Multi-Pass OFF vs ON on Fixture 5 (Handwritten Invoice) to show autonomous Pass-2 footer-zoom rescuing `OPay 8175802032` and fixing `STOP_UNREADABLE → STOP_AMOUNT_MISMATCH`; then show Fixture 6 where the local pixel glare sensor overrides `glare_detected: false`.
-4. **`1:25–1:48` Native Multi-Image & Anti-Scam Audit:** Run Fixture 7 (Fake Bank Alert caught with font/date tamper signals) and Fixture 8 (2-Image Front+Back KYC cross-verified locally with 0 external bytes).
-5. **`1:48–2:00` Reproducibility:** Show `npm test` (`12/12`), `npm run eval` (`8/8`), and `npm run eval:ablation` (`7/8 → 8/8`).
+1. **`0:00–0:20` The Everyday Pain & Live Zero-UI Intro:** Paying at a Nigerian shop counter or verifying a customer's bank alert today forces error-prone manual typing or cloud PII uploads. Show the clean buttonless screen (`🔐 Sign in to Proxim` — zero dummy balance) and the **Zero-Pixel-Leak Proof Drawer** (`0 cloud image bytes`).
+2. **`0:20–0:55` Snap + Speak → Live Multi-Bank NIBSS → Conversational Sign-In → Live Proxim Quote & Receipt:** Drop a counter screenshot (`9987939447` or Fixture 1), speak *"Pay ₦5,000 to Flutterwave for lunch"* → local `VisionPsy2-850M` + live NIBSS resolve real verified holders + Fraud Shield → sign in right inside chat via Email OTP + masked PIN → live Proxim Smart Naira quote & PIN confirmation.
+3. **`0:55–1:25` Pushing QVAC Beyond Single-Shot (Live Ablation on Fixture 5 & 6):** Run Fixture 5 (Handwritten Invoice) to show autonomous Pass-2 footer-zoom rescuing `OPay 8175802032` and fixing `STOP_UNREADABLE → STOP_AMOUNT_MISMATCH`; then show Fixture 6 where the local pixel glare sensor overrides `glare_detected: false`.
+4. **`1:25–1:48` Native Multi-Image & Live Ledger Anti-Scam Audit:** Run Fixture 7 (Fake Bank Alert caught by both local visual tamper signals AND live Proxim incoming ledger cross-check) and Fixture 8 (2-Image Front+Back KYC cross-verified locally with 0 external bytes).
+5. **`1:48–2:00` Reproducibility:** Show `npm test` (`15/15`), `npm run eval` (`8/8`), and `npm run eval:ablation` (`7/8 → 8/8`).
 
 ---
 

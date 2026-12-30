@@ -54,10 +54,32 @@
       background: rgba(255, 255, 255, 0.13); border: 1px solid rgba(255, 255, 255, 0.18);
       color: #fff; border-radius: 999px; padding: 6px 12px; cursor: pointer;
       display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700;
-      transition: background 0.15s;
+      transition: all 0.15s;
     }
     .bal-pill:hover { background: rgba(255, 255, 255, 0.22); }
-    .bal-pill span.gold { color: var(--gold); font-size: 11px; font-weight: 700; }
+    .bal-pill.signin {
+      background: var(--gold); color: var(--forest); border-color: var(--gold);
+      box-shadow: 0 2px 10px rgba(224, 168, 46, 0.35);
+    }
+    .bal-pill.signin:hover { filter: brightness(1.05); }
+    .bal-pill span.gold { color: var(--gold); font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+    .bal-pill.signin span.gold { color: var(--forest); opacity: 0.8; }
+    .passkey-link {
+      display: block; margin-top: 10px; text-align: center; text-decoration: none;
+      background: var(--forest); color: #fff; font-weight: 700; font-size: 13px;
+      padding: 10px 14px; border-radius: 10px;
+    }
+    .passkey-link:hover { background: var(--forest-mid); }
+    .ledger-box {
+      margin-top: 8px; padding: 8px 10px; border-radius: 10px; font-size: 12px; line-height: 1.4;
+      border: 1px solid var(--border); background: #fff;
+    }
+    .ledger-box.ok { border-color: #a7f3d0; background: #ecfdf5; color: #065f46; }
+    .ledger-box.bad { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+    .fx-strip {
+      padding: 7px 12px; font-size: 11.5px; color: var(--forest); background: var(--forest-soft);
+      border-top: 1px solid var(--border); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
 
     .stream {
       flex: 1; overflow-y: auto; padding: 18px 16px 24px;
@@ -287,26 +309,30 @@
         </div>
       </div>
       <div class="hdr-right">
-        <button type="button" class="bal-pill" id="balPill" title="Ask about your balance">
-          <span id="balAmount">₦250,000.00</span>
-          <span class="gold">NGN</span>
+        <button type="button" class="bal-pill signin" id="balPill" title="Connect your live Proxim account">
+          <span id="balAmount">🔐 Sign in to Proxim</span>
+          <span class="gold" id="balScope">LIVE</span>
         </button>
       </div>
     </header>
 
     <main class="stream" id="stream">
       <div class="welcome" id="welcome">
-        <div class="welcome-badge">🔒 QVAC VisionPsy2-850M + TranscribePsy2 · Zero-Pixel-Leak</div>
+        <div class="welcome-badge">🔒 100% Live Proxim + On-Device QVAC VisionPsy2-850M · Zero Dummy Data</div>
         <h1>Banking with no menus — just talk, type, or snap a photo.</h1>
-        <p>Drop a shop counter sign, handwritten bill, customer transfer alert, or Front + Back ID. Your camera &amp; voice stay 100% on-device while Proxim verifies live NIBSS recipients and stops risky transfers before money moves.</p>
+        <p>Drop a shop counter sign, handwritten bill, customer transfer alert, or Front + Back ID. Your camera &amp; voice stay 100% on-device while Proxim connects live balances, live NIBSS verification, live Fake-Alert ledger checks, and real transfers.</p>
         <div class="starters">
+          <div class="starter" data-action="live_signin">
+            <div class="starter-title">🔐 Connect Live Proxim Account</div>
+            <div class="starter-sub">Sign in with Email OTP + PIN right in chat — live balances, FX &amp; transfers</div>
+          </div>
           <div class="starter" data-action="nibss_live">
             <div class="starter-title">💸 Live Multi-Bank Send</div>
-            <div class="starter-sub">“Send ₦5,000 to 9987939447” — live NIBSS holders + Fraud Shield + PIN</div>
+            <div class="starter-sub">“Send ₦5,000 to 9987939447” — real live NIBSS holders + Fraud Shield</div>
           </div>
           <div class="starter" data-action="fx_sign">
             <div class="starter-title">📷 Snap Counter Sign</div>
-            <div class="starter-sub">OPay shop counter placard → local VisionPsy2 + NIBSS verify</div>
+            <div class="starter-sub">OPay shop counter placard → local VisionPsy2 + live NIBSS verify</div>
           </div>
           <div class="starter" data-action="fx_invoice">
             <div class="starter-title">🧾 Crossed-Out Bill (Pass 2)</div>
@@ -314,15 +340,11 @@
           </div>
           <div class="starter" data-action="fx_fake">
             <div class="starter-title">🚨 Check Fake Bank Alert</div>
-            <div class="starter-sub">Spot forged amount font, fake session ID &amp; impossible date locally</div>
+            <div class="starter-sub">Local forgery audit + live Proxim incoming transaction ledger check</div>
           </div>
           <div class="starter" data-action="fx_kyc_pair">
             <div class="starter-title">🪪 Front + Back ID (2-Img)</div>
             <div class="starter-sub">100% air-gapped 2-image KYC cross-check (0 bytes leave device)</div>
-          </div>
-          <div class="starter" data-action="fx_kyc_glare">
-            <div class="starter-title">✨ Glared ID Sensor Catch</div>
-            <div class="starter-sub">Local pixel glare sensor overrides VLM to protect KYC approval</div>
           </div>
         </div>
       </div>
@@ -330,7 +352,7 @@
 
     <footer class="composer-wrap">
       <div class="pin-banner" id="pinBanner">
-        <span>🔒 Stop-Before-Pay Gate Active — type your 4-digit PIN to authorize transfer</span>
+        <span id="pinBannerText">🔒 Stop-Before-Pay Gate Active — type your 4-digit PIN to authorize transfer</span>
         <span style="opacity:0.8">or type “cancel”</span>
       </div>
       <div class="attach-strip" id="attachStrip"></div>
@@ -347,8 +369,8 @@
   <script>
     const sessionId = "px_" + Math.random().toString(36).slice(2, 10);
     let chatState = "idle";
+    let isAuthenticated = false;
     let attachedImages = []; // [{ dataUrl, name }]
-    let pendingFixtures = []; // optional fixture filenames from starter cards
     let transcribeServerHealthy = false;
     let mediaRecorder = null;
     let activeRecognition = null;
@@ -363,7 +385,9 @@
     const micBtn = document.getElementById("micBtn");
     const sendBtn = document.getElementById("sendBtn");
     const pinBanner = document.getElementById("pinBanner");
+    const pinBannerText = document.getElementById("pinBannerText");
     const balAmount = document.getElementById("balAmount");
+    const balScope = document.getElementById("balScope");
     const balPill = document.getElementById("balPill");
     const vlmDot = document.getElementById("vlmDot");
     const statusText = document.getElementById("statusText");
@@ -384,12 +408,52 @@
       return "₦" + Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    function fmtUsd(n) {
+      return "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function syncHeaderWallet(context) {
+      isAuthenticated = Boolean(context?.authenticated && context?.wallet);
+      balPill.classList.toggle("signin", !isAuthenticated);
+      if (isAuthenticated) {
+        const w = context.wallet;
+        balAmount.textContent = w.totalNgn != null ? fmtNgn(w.totalNgn) : fmtUsd(w.totalUsdc);
+        balScope.textContent = context.accountType === "business" ? "BUSINESS" : "PERSONAL";
+        balPill.title = `Live ${context.accountType || "personal"} Proxim wallet (${context.user?.name || "Connected"}) — tap for details`;
+      } else {
+        balAmount.textContent = "🔐 Sign in to Proxim";
+        balScope.textContent = "LIVE";
+        balPill.title = "Sign in to connect your live Proxim balance and payouts";
+      }
+    }
+
+    function isPinState(st) {
+      return st === "awaiting_pin" || st === "awaiting_auth_pin";
+    }
+
     function updateChatState(nextState, context) {
       chatState = nextState || "idle";
-      pinBanner.classList.toggle("active", chatState === "awaiting_pin");
+      const showBanner = ["awaiting_pin", "awaiting_auth_email", "awaiting_auth_otp", "awaiting_auth_pin"].includes(chatState);
+      pinBanner.classList.toggle("active", showBanner);
+
       if (chatState === "awaiting_pin") {
-        textInput.placeholder = "🔒 Enter your 4-digit PIN (or 'cancel')...";
+        pinBannerText.textContent = "🔒 Stop-Before-Pay Gate Active — enter your 4-digit Proxim PIN to send live";
+        textInput.placeholder = "🔒 Enter your 4-digit Proxim PIN (or 'cancel')...";
         textInput.inputMode = "numeric";
+      } else if (chatState === "awaiting_auth_pin") {
+        pinBannerText.textContent = "🔒 Live Proxim Sign-In — enter your 4-digit Proxim PIN (masked)";
+        textInput.placeholder = "🔒 Enter your 4-digit Proxim PIN...";
+        textInput.inputMode = "numeric";
+      } else if (chatState === "awaiting_auth_email") {
+        pinBannerText.textContent = "📧 Live Proxim Sign-In — enter your email for a 6-digit code";
+        textInput.placeholder = "Enter your Proxim email address (e.g. you@gmail.com)...";
+        textInput.inputMode = "email";
+        textInput.type = "text";
+      } else if (chatState === "awaiting_auth_otp") {
+        pinBannerText.textContent = "🔑 Check your inbox — enter the 6-digit Proxim verification code";
+        textInput.placeholder = "Enter the 6-digit verification code...";
+        textInput.inputMode = "numeric";
+        textInput.type = "text";
       } else if (chatState === "awaiting_recipient_choice") {
         textInput.placeholder = "Say or type the bank name or number (e.g. Flutterwave or 1)...";
         textInput.inputMode = "text";
@@ -403,14 +467,12 @@
         textInput.inputMode = "text";
         textInput.type = "text";
       }
-      if (context?.wallet?.ngnBalance != null) {
-        balAmount.textContent = fmtNgn(context.wallet.ngnBalance);
-      }
+      if (context) syncHeaderWallet(context);
     }
 
-    // Automatically mask input ONLY while typing digits in the PIN gate
+    // Automatically mask input ONLY while typing digits in a PIN gate (auth PIN or payment PIN)
     textInput.addEventListener("input", () => {
-      if (chatState === "awaiting_pin" && /^\d+$/.test(textInput.value.trim())) {
+      if (isPinState(chatState) && /^\d+$/.test(textInput.value.trim())) {
         textInput.type = "password";
       } else {
         textInput.type = "text";
@@ -426,9 +488,9 @@
         vlmDot.classList.toggle("off", !h.vision?.healthy);
         statusText.textContent = h.vision?.healthy
           ? `On-Device ${h.vision.model.replace(/-q4.*/i, "")} · 0 Cloud Bytes`
-          : `NIBSS Live · Start VisionPsy2 for photos`;
+          : `Live Proxim · Start VisionPsy2 for photos`;
         transcribeServerHealthy = Boolean(h.transcribePsy?.healthy);
-        if (w?.wallet?.ngnBalance != null) balAmount.textContent = fmtNgn(w.wallet.ngnBalance);
+        syncHeaderWallet(w);
       } catch {
         vlmDot.classList.add("off");
         statusText.textContent = "Server offline";
@@ -499,6 +561,34 @@
 
     function renderInlineCard(card) {
       if (!card) return "";
+      if (card.type === "auth_prompt") {
+        return `
+          <div class="pin-card">
+            <div class="pin-card-head">
+              <span>🔐 Live Proxim Account Required</span>
+              <span class="pill ok">Zero Dummy Data</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--text);line-height:1.45">
+              ${esc(card.reason || "Sign in with your Proxim email address to connect your real wallet, FX rates, and live transfers.")}
+            </div>
+          </div>
+        `;
+      }
+      if (card.type === "recipient_verified" && card.recipient) {
+        const h = card.recipient;
+        const riskCls = /high|critical|blocked/i.test(h.fraudRiskLevel) ? "bad" : /med|warn/i.test(h.fraudRiskLevel) ? "warn" : "ok";
+        return `
+          <div class="inline-card">
+            <div class="holder-row" style="cursor:default">
+              <div>
+                <div class="holder-name">✅ ${esc(h.accountName)}</div>
+                <div class="holder-meta">${esc(h.bankName)} · <code>${esc(h.accountNumber)}</code></div>
+              </div>
+              <span class="pill ${riskCls}">Shield: ${esc(h.fraudRiskLevel || "clear")}</span>
+            </div>
+          </div>
+        `;
+      }
       if (card.type === "recipient_choices" && Array.isArray(card.holders)) {
         return `
           <div class="inline-card">
@@ -518,16 +608,37 @@
         `;
       }
       if (card.type === "pin_confirmation") {
+        const lines = Array.isArray(card.lines) && card.lines.length > 0
+          ? card.lines
+          : [
+              ["Recipient", card.recipient?.accountName || "—"],
+              ["Bank", `${card.recipient?.bankName || ""} · ${card.recipient?.accountNumber || ""}`],
+              ["Amount", fmtNgn(card.amountNgn)],
+            ];
         return `
           <div class="pin-card">
             <div class="pin-card-head">
-              <span>🔒 Stop-Before-Pay Confirmation</span>
-              <span class="pill ${card.risky ? "bad" : "ok"}">${card.risky ? "High Risk" : "NIBSS Verified"}</span>
+              <span>🔒 ${esc(card.title || "Live Stop-Before-Pay Confirmation")}</span>
+              <span class="pill ${card.risky ? "bad" : "ok"}">${card.risky ? "High Risk" : "Live Proxim Quote"}</span>
             </div>
-            <div class="kv"><span>Recipient</span><strong>${esc(card.recipient.accountName)}</strong></div>
-            <div class="kv"><span>Bank</span><strong>${esc(card.recipient.bankName)} · ${esc(card.recipient.accountNumber)}</strong></div>
-            <div class="kv"><span>Amount + Fee</span><strong>${fmtNgn(card.amountNgn)} + ${fmtNgn(card.feeNgn)}</strong></div>
-            <div class="kv"><span>Total Debit</span><strong>${fmtNgn(card.totalDebitNgn)}</strong></div>
+            ${lines.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("")}
+          </div>
+        `;
+      }
+      if (card.type === "live_quote_passkey") {
+        const lines = Array.isArray(card.lines) ? card.lines : [];
+        const fraudLvl = card.fraudCheck?.riskLevel || "clear";
+        const riskCls = /high|critical|blocked/i.test(fraudLvl) ? "bad" : /med|warn/i.test(fraudLvl) ? "warn" : "ok";
+        return `
+          <div class="pin-card">
+            <div class="pin-card-head">
+              <span>🔐 ${esc(card.title || "Live Proxim Passkey Quote")}</span>
+              <span class="pill ${riskCls}">Shield: ${esc(fraudLvl)}</span>
+            </div>
+            ${lines.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("")}
+            <a href="${esc(card.openProximUrl || "https://proximfi.xyz/app/")}" target="_blank" rel="noopener" class="passkey-link">
+              Open Proxim App to Approve with Passkey →
+            </a>
           </div>
         `;
       }
@@ -538,7 +649,7 @@
             <div class="receipt-head">
               <div style="font-size:10.5px;letter-spacing:0.08em;font-weight:700;opacity:0.85">${esc(rc.modeLabel)}</div>
               <div class="receipt-amt">${fmtNgn(rc.amountNgn)}</div>
-              <div style="font-size:12px;color:#a7f3d0">✅ Sent &amp; Confirmed</div>
+              <div style="font-size:12px;color:#a7f3d0">✅ ${esc(rc.status || "Sent & Confirmed")}</div>
             </div>
             <div class="receipt-body">
               <div class="kv"><span>Recipient</span><strong>${esc(rc.recipientName)}</strong></div>
@@ -553,17 +664,19 @@
       }
       if (card.type === "receipt_audit") {
         const a = card.audit || {};
-        const bad = a.suspectedFake;
+        const lc = card.ledgerCheck || null;
+        const bad = a.suspectedFake || (lc?.checked && !lc?.matched);
         return `
           <div class="alert-card ${bad ? "" : "ok"}">
             <div class="alert-title">
-              <span>${bad ? "🚨 Forged Transfer Alert Signals" : "✅ Visual Audit Summary"}</span>
+              <span>${bad ? "🚨 Forged / Unsettled Transfer Alert" : "✅ Visual + Ledger Audit"}</span>
               <span class="pill ${bad ? "bad" : "ok"}">Risk: ${esc(String(a.riskLevel || "low").toUpperCase())}</span>
             </div>
             <div class="kv"><span>App / Bank</span><strong>${esc(a.bankOrApp || "—")}</strong></div>
             <div class="kv"><span>Claimed Amount</span><strong>${a.claimedAmount ? fmtNgn(a.claimedAmount) : "—"}</strong></div>
             <div class="kv"><span>Session Ref</span><code>${esc(a.reference || "Missing")}</code></div>
             ${a.tamperSignals?.length ? `<ul class="alert-list">${a.tamperSignals.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
+            ${lc ? `<div class="ledger-box ${lc.checked ? (lc.matched ? "ok" : "bad") : ""}"><strong>Live Proxim Ledger Cross-Check:</strong> ${esc(lc.note || "")}</div>` : ""}
           </div>
         `;
       }
@@ -591,25 +704,64 @@
           </div>
         `;
       }
-      if (card.type === "wallet_summary" || card.type === "activity") {
-        const w = card.wallet || {};
-        const r = card.rates || {};
-        const txs = card.transactions || [];
+      if (card.type === "privacy_summary" && card.privacyTotals) {
+        const pt = card.privacyTotals;
         return `
           <div class="inline-card">
             <div class="wallet-grid">
-              <div class="w-tile"><div class="w-lbl">Naira VA Balance</div><div class="w-val">${fmtNgn(w.ngnBalance)}</div></div>
-              <div class="w-tile"><div class="w-lbl">Arc USDC · ${esc(r.savingsApyPct || 5.2)}% APY</div><div class="w-val">$${Number(w.usdcBalance || 0).toFixed(2)}</div></div>
+              <div class="w-tile"><div class="w-lbl">Local Photos Inspected</div><div class="w-val">${Number(pt.imagesProcessedLocally || 0)}</div></div>
+              <div class="w-tile"><div class="w-lbl">Cloud LLM Image Bytes</div><div class="w-val" style="color:var(--ok)">${Number(pt.imageBytesSentToCloudLlms || 0)} B</div></div>
             </div>
-            ${txs.slice(0, 4).map(tx => `
-              <div class="holder-row" style="cursor:default">
-                <div>
-                  <div class="holder-name" style="font-size:12.5px">${esc(tx.title)}</div>
-                  <div class="holder-meta">${esc(tx.counterparty)} · ${new Date(tx.timestamp).toLocaleTimeString()}</div>
-                </div>
-                <strong style="color:${tx.type === "credit" ? "var(--ok)" : "var(--text)"};font-size:13px">${tx.type === "credit" ? "+" : "-"}${fmtNgn(tx.amountNgn)}</strong>
+          </div>
+        `;
+      }
+      if (card.type === "wallet_summary" || card.type === "activity") {
+        const w = card.wallet || {};
+        const r = card.rates || {};
+        const txs = Array.isArray(card.transactions) ? card.transactions : [];
+        const scope = card.accountType === "business" ? "Business" : "Personal";
+        return `
+          <div class="inline-card">
+            <div class="wallet-grid">
+              <div class="w-tile">
+                <div class="w-lbl">Total (${esc(scope)})</div>
+                <div class="w-val">${w.totalNgn != null ? fmtNgn(w.totalNgn) : fmtUsd(w.totalUsdc)}</div>
               </div>
-            `).join("")}
+              <div class="w-tile">
+                <div class="w-lbl">Nombank Naira VA</div>
+                <div class="w-val">${fmtNgn(w.nairaVaBalanceNgn)}</div>
+              </div>
+              <div class="w-tile">
+                <div class="w-lbl">Global Fiat (Nuvion)</div>
+                <div class="w-val">${w.nuvionTotalNgn ? fmtNgn(w.nuvionTotalNgn) : fmtUsd(w.nuvionTotalUsd)}</div>
+              </div>
+              <div class="w-tile">
+                <div class="w-lbl">On-Chain USDC${r.savingsApyPct ? ` · ${esc(r.savingsApyPct)}% APY` : ""}</div>
+                <div class="w-val">${fmtUsd(w.onchainUsdc)}</div>
+              </div>
+            </div>
+            ${r.offRampRate || w.savingsUsdc > 0 ? `
+              <div class="fx-strip">
+                ${r.offRampRate ? `<span>Live FX: <strong>$1 = ₦${Math.round(r.offRampRate).toLocaleString("en-NG")}</strong></span>` : ""}
+                ${w.savingsUsdc > 0 ? `<span>Savings Vault: <strong>${fmtUsd(w.savingsUsdc)}</strong></span>` : ""}
+              </div>
+            ` : ""}
+            ${txs.slice(0, 5).map(tx => {
+              const isIn = tx.direction === "in" || tx.type === "credit";
+              const amtTxt = tx.fiatAmount != null
+                ? (tx.fiatCurrency && tx.fiatCurrency !== "NGN" ? `${tx.fiatCurrency} ${Number(tx.fiatAmount).toLocaleString()}` : fmtNgn(tx.fiatAmount))
+                : (tx.amountUsdc != null ? fmtUsd(tx.amountUsdc) : "");
+              const when = tx.timestamp ? new Date(tx.timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+              return `
+                <div class="holder-row" style="cursor:default">
+                  <div>
+                    <div class="holder-name" style="font-size:12.5px">${esc(tx.title || tx.type || "Transfer")}</div>
+                    <div class="holder-meta">${esc(tx.counterpartyLabel || tx.status || "")}${when ? ` · ${esc(when)}` : ""}</div>
+                  </div>
+                  <strong style="color:${isIn ? "var(--ok)" : "var(--text)"};font-size:13px">${isIn ? "+" : "-"}${esc(amtTxt)}</strong>
+                </div>
+              `;
+            }).join("")}
           </div>
         `;
       }
@@ -665,7 +817,7 @@
       const fixtures = fixtureFiles || [];
       if (!text && imgs.length === 0 && fixtures.length === 0) return;
 
-      const isPinTurn = chatState === "awaiting_pin" && /^\d{4,6}$/.test(text);
+      const isPinTurn = isPinState(chatState) && /^\d{4,6}$/.test(text);
       const previewUrls = imgs.length ? imgs.map(i => i.dataUrl) : fixtures.map(f => `/fixtures/${encodeURIComponent(f)}`);
       appendUserBubble({ text, imgUrls: previewUrls, masked: isPinTurn });
 
@@ -719,16 +871,18 @@
         sendMessage();
       }
     });
-    balPill.addEventListener("click", () => sendMessage({ overrideText: "What is my balance and recent activity?" }));
+    balPill.addEventListener("click", () => {
+      sendMessage({ overrideText: isAuthenticated ? "What is my balance and recent activity?" : "Sign in" });
+    });
 
     // Starter cards on empty welcome screen (1-tap judge demo)
     const STARTER_MAP = {
+      live_signin: { overrideText: "Sign in" },
       nibss_live: { overrideText: "Send ₦5,000 to 9987939447 for lunch" },
       fx_sign: { overrideText: "Pay this shop counter sign", fixtureFiles: ["01_sharp_opay_placard.jpg"], hintMode: "store_sign" },
       fx_invoice: { overrideText: "Pay this handwritten supplier invoice", fixtureFiles: ["05_handwritten_invoice.jpg"], hintMode: "invoice" },
       fx_fake: { overrideText: "Is this customer bank alert real?", fixtureFiles: ["07_fake_alert_receipt.jpg"], hintMode: "receipt_audit" },
       fx_kyc_pair: { overrideText: "Check my Front and Back ID for Global account KYC", fixtureFiles: ["08a_kyc_front.jpg", "08b_kyc_back.jpg"], hintMode: "kyc_front_back" },
-      fx_kyc_glare: { overrideText: "Check my ID card for KYC approval", fixtureFiles: ["06_glared_kyc_id.jpg"], hintMode: "kyc_precheck" },
     };
     document.querySelectorAll(".starter").forEach(el => {
       el.addEventListener("click", () => {

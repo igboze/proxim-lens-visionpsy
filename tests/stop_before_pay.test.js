@@ -215,7 +215,31 @@ describe("Proxim Lens · QVAC VisionPsy2 & Stop-Before-Pay Guard", () => {
     assert.ok(out.candidates[0].likelyBanks.length > 0, "Should predict CBN-matching banks locally");
   });
 
-  test("7. End-to-end POST /api/payout enforces PIN + Fraud Shield gate and generates a complete payment receipt", async () => {
+  test("7. End-to-end POST /api/payout enforces PIN + Fraud Shield + real auth (zero dummy receipts) and forwards live API-key payouts", async () => {
+    let seenUpstream = null;
+    const mockProximApi = http.createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => { body += c; });
+      req.on("end", () => {
+        seenUpstream = { url: req.url, auth: req.headers.authorization, idem: req.headers["idempotency-key"], body: JSON.parse(body || "{}") };
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+          success: true,
+          reference: "PRX-LIVE-9901",
+          status: "processing",
+          feeNgn: 15,
+          rail: "Nombank Dedicated VA -> NIBSS NIP",
+        }));
+      });
+    });
+    await new Promise((r) => mockProximApi.listen(0, "127.0.0.1", r));
+    const prevApiBase = process.env.PROXIM_API_BASE;
+    const prevKey = process.env.PROXIM_API_KEY;
+    const prevSandboxKey = process.env.PROXIM_SANDBOX_API_KEY;
+    process.env.PROXIM_API_BASE = `http://127.0.0.1:${mockProximApi.address().port}/api/v1`;
+    delete process.env.PROXIM_API_KEY;
+    delete process.env.PROXIM_SANDBOX_API_KEY;
+
     const appSrv = createServer();
     await new Promise((r) => appSrv.listen(0, "127.0.0.1", r));
     const port = appSrv.address().port;
@@ -251,8 +275,8 @@ describe("Proxim Lens · QVAC VisionPsy2 & Stop-Before-Pay Guard", () => {
       assert.equal(risky.status, 403);
       assert.equal(risky.json.code, "fraud_shield_acknowledgement_required");
 
-      // C. Valid PIN + verified holder completes demo payout and produces receipt + Idempotency-Key
-      const paid = await post({
+      // C. Unauthenticated payout MUST return 401 auth_required (ZERO dummy/simulated receipts!)
+      const unauthed = await post({
         accountNumber: "9987939447",
         bankCode: "090567",
         bankName: "Flutterwave MFB",
@@ -261,17 +285,36 @@ describe("Proxim Lens · QVAC VisionPsy2 & Stop-Before-Pay Guard", () => {
         narration: "Counter purchase",
         pin: "1234",
       });
+      assert.equal(unauthed.status, 401);
+      assert.equal(unauthed.json.code, "auth_required");
+
+      // D. With a real Proxim API key, forwards live to POST /api/v1/payouts/naira with Idempotency-Key
+      const paid = await post({
+        accountNumber: "9987939447",
+        bankCode: "090567",
+        bankName: "Flutterwave MFB",
+        accountName: "Igboze Iboh Igboze",
+        amountNgn: 5000,
+        narration: "Counter purchase",
+        pin: "2580",
+        proximApiKey: "prx_live_testkey123",
+      });
       assert.equal(paid.status, 200);
       assert.equal(paid.json.success, true);
-      assert.equal(paid.json.mode, "demo_simulation");
-      assert.equal(paid.json.receipt.recipientName, "Igboze Iboh Igboze");
-      assert.equal(paid.json.receipt.bankName, "Flutterwave MFB");
-      assert.equal(paid.json.receipt.amountNgn, 5000);
-      assert.equal(paid.json.receipt.feeNgn, 50);
-      assert.ok(paid.json.receipt.idempotencyKey.startsWith("plens_"));
-      assert.ok(paid.json.receipt.reference.startsWith("PRX-LENS-"));
+      assert.equal(paid.json.mode, "proxim_live");
+      assert.equal(paid.json.receipt.reference, "PRX-LIVE-9901");
+      assert.equal(paid.json.receipt.feeNgn, 15);
+      assert.equal(paid.json.receipt.totalDebitNgn, 5015);
+      assert.equal(seenUpstream.url, "/api/v1/payouts/naira");
+      assert.equal(seenUpstream.auth, "Bearer prx_live_testkey123");
+      assert.ok(seenUpstream.idem.startsWith("plens_"));
     } finally {
+      if (prevApiBase === undefined) delete process.env.PROXIM_API_BASE;
+      else process.env.PROXIM_API_BASE = prevApiBase;
+      if (prevKey !== undefined) process.env.PROXIM_API_KEY = prevKey;
+      if (prevSandboxKey !== undefined) process.env.PROXIM_SANDBOX_API_KEY = prevSandboxKey;
       appSrv.close();
+      mockProximApi.close();
     }
   });
 
@@ -505,74 +548,235 @@ describe("Proxim Lens · QVAC VisionPsy2 & Stop-Before-Pay Guard", () => {
     assert.equal(inferVisionMode({ text: "", imageCount: 1 }), "auto_vision");
   });
 
-  test("14. End-to-end Buttonless AI Banking flow: unlabeled photo -> disambiguation -> amount -> masked PIN -> Receipt & balance update", async () => {
-    const sid = "test_zero_ui_flow";
+  test("14. End-to-end 100% Live Buttonless AI Banking flow: photo -> bank choice -> amount -> Email OTP + PIN sign-in -> live intent -> PIN confirm -> Receipt", async () => {
+    let liveBalanceNgn = 185000;
+    const mockAppApi = http.createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => { body += c; });
+      req.on("end", () => {
+        const parsed = body ? JSON.parse(body) : {};
+        const u = new URL(req.url, "http://127.0.0.1");
+        const reply = (status, data) => {
+          res.writeHead(status, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(data));
+        };
+
+        if (req.method === "POST" && u.pathname === "/auth/signup/start") {
+          return reply(200, { signupId: "sup_live_1", mode: "existing_account", otpExpiresInSec: 600 });
+        }
+        if (req.method === "POST" && u.pathname === "/auth/signup/verify-otp") {
+          assert.equal(parsed.code, "482910");
+          return reply(200, { mode: "existing_passkey", pinChallengeId: "pin_chal_1", name: "Igboze Founder", email: "founder@proximfi.xyz" });
+        }
+        if (req.method === "POST" && u.pathname === "/auth/login/pin") {
+          assert.equal(parsed.pin, "2580");
+          return reply(200, {
+            user: { displayName: "Igboze Founder", username: "israel_igboze", email: "founder@proximfi.xyz" },
+            session: { accessToken: "tok_live_abc", refreshToken: "ref_live_xyz", expiresIn: 900 },
+          });
+        }
+        if (req.headers.authorization !== "Bearer tok_live_abc") {
+          return reply(401, { error: { code: "unauthorized", message: "Auth required" } });
+        }
+        if (req.method === "GET" && u.pathname === "/balances") {
+          return reply(200, {
+            accountType: "personal",
+            totalNgn: liveBalanceNgn,
+            totalUsdc: 42.5,
+            onchainUsdc: 42.5,
+            nairaVaBalanceNgn: liveBalanceNgn,
+            nuvionTotalNgn: 0,
+            nuvionTotalUsd: 0,
+            savingsUsdc: 10,
+            usdToNgnRate: 1410,
+          });
+        }
+        if (req.method === "GET" && u.pathname === "/banks/rates") {
+          return reply(200, { currency: "NGN", onRampRate: 1425, offRampRate: 1410 });
+        }
+        if (req.method === "GET" && u.pathname === "/savings") {
+          return reply(200, { pools: [{ name: "USDC Lending", userApy: 6.4 }] });
+        }
+        if (req.method === "GET" && u.pathname === "/transactions") {
+          return reply(200, {
+            accountType: "personal",
+            transactions: [
+              { id: 1, type: "deposit_naira", direction: "in", status: "confirmed", fiatAmount: 12000, fiatCurrency: "NGN", txHash: "paj_tx_01", createdAt: "2026-12-30T10:00:00Z" },
+            ],
+          });
+        }
+        if (req.method === "POST" && u.pathname === "/actions/payout.ngn/intent") {
+          assert.equal(parsed.amountNgn, 5000);
+          return reply(200, {
+            challengeId: "act_chal_99",
+            approvalMode: "pin",
+            fraudCheck: { riskLevel: "clear" },
+            summary: {
+              title: "Send ₦5,000 to VI Gadgets OPay",
+              lines: [
+                ["To", "VI Gadgets OPay (OPay · 8175802032)"],
+                ["They get", "₦5,000"],
+                ["Bank transfer fee", "₦15"],
+                ["Total deducted", "₦5,015 (Nombank Naira Account)"],
+              ],
+            },
+          });
+        }
+        if (req.method === "POST" && u.pathname === "/actions/confirm") {
+          assert.equal(parsed.challengeId, "act_chal_99");
+          assert.equal(parsed.pin, "2580");
+          liveBalanceNgn -= 5015;
+          return reply(200, {
+            success: true,
+            orderId: "PRX-ORD-7788",
+            status: "successful",
+            fundingMode: "paj_va",
+            recipientName: "VI Gadgets OPay",
+            bankName: "OPay",
+            accountNumber: "8175802032",
+            amountNgn: 5000,
+            feeNgn: 15,
+            totalDeductedNgn: 5015,
+            notice: "Sent ₦5,000 to VI Gadgets OPay",
+          });
+        }
+        return reply(404, { error: "not_found" });
+      });
+    });
+
+    await new Promise((r) => mockAppApi.listen(0, "127.0.0.1", r));
+    const prevAppBase = process.env.PROXIM_APP_API_BASE;
+    const prevKey = process.env.PROXIM_API_KEY;
+    const prevSandboxKey = process.env.PROXIM_SANDBOX_API_KEY;
+    process.env.PROXIM_APP_API_BASE = `http://127.0.0.1:${mockAppApi.address().port}`;
+    delete process.env.PROXIM_API_KEY;
+    delete process.env.PROXIM_SANDBOX_API_KEY;
+
+    const sid = "test_zero_ui_live_flow";
     resetSession(sid);
     const boardImg = fs.readFileSync(path.join(FIXTURES_DIR, "02_multi_bank_board.jpg"));
 
-    // Turn 1: User drops unlabeled photo with zero text -> auto_vision classifies as store_sign with 2 valid accounts
-    const t1 = await handleChatTurn({
-      sessionId: sid,
-      message: "",
-      images: [{ buffer: boardImg, mimeType: "image/jpeg" }],
-      vlmRunner: async ({ mode }) => {
-        assert.equal(mode, "auto_vision");
-        return {
+    try {
+      // Turn 1: Unlabeled photo -> auto_vision classifies as store_sign with 2 accounts
+      const t1 = await handleChatTurn({
+        sessionId: sid,
+        message: "",
+        images: [{ buffer: boardImg, mimeType: "image/jpeg" }],
+        vlmRunner: async ({ mode }) => {
+          assert.equal(mode, "auto_vision");
+          return {
+            runtime: "mock",
+            model: "VisionPsy2-850M",
+            latencyMs: 900,
+            parsed: {
+              scene_type: "store_sign",
+              store_name: "VI Gadgets",
+              accounts: [
+                { account_number: "8175802032", bank_name: "OPay", account_name: "VI Gadgets OPay", legibility: "clear" },
+                { account_number: "0110000001", bank_name: "GTBank", account_name: "VI Gadgets GTB", legibility: "clear" },
+              ],
+              proxim_handles: ["@vigadgets"],
+              image_quality: "sharp",
+              confidence: "high",
+              unreadable: false,
+            },
+          };
+        },
+      });
+      assert.equal(t1.state, "awaiting_recipient_choice");
+      assert.equal(t1.proof.mode, "store_sign");
+      assert.equal(t1.proof.privacyAudit.imageBytesSentToCloudLlms, 0);
+      assert.equal(t1.context.authenticated, false);
+      assert.equal(t1.context.wallet, null);
+
+      // Turn 2: Choose recipient by bank name
+      const t2 = await handleChatTurn({ sessionId: sid, message: "OPay" });
+      assert.equal(t2.state, "awaiting_amount");
+
+      // Turn 3: State amount -> unauthenticated triggers live Email OTP sign-in (ZERO fake debit!)
+      const t3 = await handleChatTurn({ sessionId: sid, message: "5,000 for charger" });
+      assert.equal(t3.state, "awaiting_auth_email");
+      assert.equal(t3.card.type, "auth_prompt");
+
+      // Turn 4-6: Live Email OTP + existing 4-digit PIN sign-in -> auto-resumes pending ₦5,000 quote!
+      const t4 = await handleChatTurn({ sessionId: sid, message: "founder@proximfi.xyz" });
+      assert.equal(t4.state, "awaiting_auth_otp");
+      const t5 = await handleChatTurn({ sessionId: sid, message: "482910" });
+      assert.equal(t5.state, "awaiting_auth_pin");
+      const t6 = await handleChatTurn({ sessionId: sid, message: "2580" });
+      assert.equal(t6.state, "awaiting_pin");
+      assert.equal(t6.maskUserInput, true);
+      assert.equal(t6.card.type, "pin_confirmation");
+      assert.equal(t6.card.liveBacked, true);
+      assert.equal(t6.context.authenticated, true);
+      assert.equal(t6.context.wallet.totalNgn, 185000);
+      assert.equal(t6.context.rates.savingsApyPct, 6.4);
+
+      // Turn 7: Confirm live transfer with 4-digit PIN -> live receipt & updated balance (185,000 - 5,015 = 179,985)
+      const t7 = await handleChatTurn({ sessionId: sid, message: "2580" });
+      assert.equal(t7.state, "idle");
+      assert.equal(t7.maskUserInput, true);
+      assert.equal(t7.card.type, "receipt");
+      assert.equal(t7.card.mode, "proxim_live");
+      assert.equal(t7.card.receipt.reference, "PRX-ORD-7788");
+      assert.equal(t7.card.receipt.feeNgn, 15);
+      assert.equal(t7.context.wallet.totalNgn, 179985);
+
+      // Turn 8: Live Fake Bank Alert audit + Live Proxim Incoming Ledger Cross-Check (catches 0 matching ₦250,000 credits!)
+      const fakeImg = fs.readFileSync(path.join(FIXTURES_DIR, "07_fake_alert_receipt.jpg"));
+      const t8 = await handleChatTurn({
+        sessionId: sid,
+        message: "Is this customer bank alert real?",
+        images: [{ buffer: fakeImg, mimeType: "image/jpeg" }],
+        vlmRunner: async () => ({
           runtime: "mock",
           model: "VisionPsy2-850M",
-          latencyMs: 900,
+          latencyMs: 700,
           parsed: {
-            scene_type: "store_sign",
-            store_name: "VI Gadgets",
-            accounts: [
-              { account_number: "8175802032", bank_name: "OPay", account_name: "VI Gadgets OPay", legibility: "clear" },
-              { account_number: "0110000001", bank_name: "GTBank", account_name: "VI Gadgets GTB", legibility: "clear" },
-            ],
-            proxim_handles: ["@vigadgets"],
-            image_quality: "sharp",
+            bank_or_app: "OPay",
+            claimed_amount: "250,000.00",
+            currency: "NGN",
+            reference: "000013260231FAKE999",
+            suspected_fake: true,
+            risk_level: "high",
+            tamper_signals: ["Amount font weight mismatch", "Impossible date 2026-02-31"],
             confidence: "high",
-            unreadable: false,
           },
-        };
-      },
-    });
-    assert.equal(t1.state, "awaiting_recipient_choice");
-    assert.equal(t1.proof.mode, "store_sign");
-    assert.equal(t1.proof.privacyAudit.imageBytesSentToCloudLlms, 0);
-    assert.equal(t1.card.holders.length, 2);
+        }),
+      });
+      assert.equal(t8.card.type, "receipt_audit");
+      assert.equal(t8.card.audit.suspectedFake, true);
+      assert.equal(t8.card.ledgerCheck.checked, true);
+      assert.equal(t8.card.ledgerCheck.matched, false);
+      assert.match(t8.card.ledgerCheck.note, /NO matching deposit/i);
 
-    // Turn 2: User replies naturally by bank name
-    const t2 = await handleChatTurn({ sessionId: sid, message: "OPay" });
-    assert.equal(t2.state, "awaiting_amount");
-
-    // Turn 3: User states amount & narration
-    const t3 = await handleChatTurn({ sessionId: sid, message: "5,000 for charger" });
-    assert.equal(t3.state, "awaiting_pin");
-    assert.equal(t3.card.amountNgn, 5000);
-    assert.equal(t3.card.feeNgn, 50);
-
-    // Turn 4: User types 4-digit PIN directly in chat -> Receipt + live wallet debit (250,000 - 5,050 = 244,950)
-    const t4 = await handleChatTurn({ sessionId: sid, message: "1234" });
-    assert.equal(t4.state, "idle");
-    assert.equal(t4.maskUserInput, true);
-    assert.equal(t4.card.type, "receipt");
-    assert.equal(t4.card.receipt.recipientName, "VI Gadgets OPay");
-    assert.equal(t4.context.wallet.ngnBalance, 244950);
-
-    // Turn 5: User asks about balance & privacy
-    const t5 = await handleChatTurn({ sessionId: sid, message: "Did my photo leave my phone?" });
-    assert.equal(t5.card.privacyTotals.imagesProcessedLocally, 1);
-    assert.equal(t5.card.privacyTotals.imageBytesSentToCloudLlms, 0);
+      // Turn 9: Zero-Pixel-Leak audit confirms 2 local photos, 0 cloud image bytes
+      const t9 = await handleChatTurn({ sessionId: sid, message: "Did my photo leave my phone?" });
+      assert.equal(t9.card.privacyTotals.imagesProcessedLocally, 2);
+      assert.equal(t9.card.privacyTotals.imageBytesSentToCloudLlms, 0);
+    } finally {
+      if (prevAppBase === undefined) delete process.env.PROXIM_APP_API_BASE;
+      else process.env.PROXIM_APP_API_BASE = prevAppBase;
+      if (prevKey !== undefined) process.env.PROXIM_API_KEY = prevKey;
+      if (prevSandboxKey !== undefined) process.env.PROXIM_SANDBOX_API_KEY = prevSandboxKey;
+      mockAppApi.close();
+    }
   });
 
-  test("15. HTTP POST /api/chat and GET /api/wallet serve conversational banking cleanly", async () => {
+  test("15. HTTP GET /api/wallet & POST /api/chat return ZERO dummy data when signed out and prompt real Proxim sign-in", async () => {
+    const prevKey = process.env.PROXIM_API_KEY;
+    const prevSandboxKey = process.env.PROXIM_SANDBOX_API_KEY;
+    delete process.env.PROXIM_API_KEY;
+    delete process.env.PROXIM_SANDBOX_API_KEY;
+
     const appSrv = createServer();
     await new Promise((r) => appSrv.listen(0, "127.0.0.1", r));
     const port = appSrv.address().port;
     try {
       const w = await fetch(`http://127.0.0.1:${port}/api/wallet?sessionId=http_chat_test`).then((r) => r.json());
       assert.equal(w.success, true);
-      assert.equal(w.wallet.ngnBalance, 250000);
+      assert.equal(w.authenticated, false);
+      assert.equal(w.wallet, null);
 
       const chat = await fetch(`http://127.0.0.1:${port}/api/chat`, {
         method: "POST",
@@ -580,9 +784,12 @@ describe("Proxim Lens · QVAC VisionPsy2 & Stop-Before-Pay Guard", () => {
         body: JSON.stringify({ sessionId: "http_chat_test", message: "What is my balance and dollar rate?" }),
       }).then((r) => r.json());
       assert.equal(chat.success, true);
-      assert.equal(chat.card.type, "wallet_summary");
-      assert.match(chat.reply, /250,000/);
+      assert.equal(chat.state, "awaiting_auth_email");
+      assert.equal(chat.card.type, "auth_prompt");
+      assert.doesNotMatch(chat.reply, /250,000/);
     } finally {
+      if (prevKey !== undefined) process.env.PROXIM_API_KEY = prevKey;
+      if (prevSandboxKey !== undefined) process.env.PROXIM_SANDBOX_API_KEY = prevSandboxKey;
       appSrv.close();
     }
   });

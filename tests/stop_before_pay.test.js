@@ -787,6 +787,30 @@ describe("Proxim Lens · QVAC VisionPsy2 & Stop-Before-Pay Guard", () => {
       assert.equal(chat.state, "awaiting_auth_email");
       assert.equal(chat.card.type, "auth_prompt");
       assert.doesNotMatch(chat.reply, /250,000/);
+
+      // Fast container liveness probe + async job polling (Cloudflare 125s proxy timeout guard)
+      const live = await fetch(`http://127.0.0.1:${port}/health`).then((r) => r.json());
+      assert.equal(live.ok, true);
+
+      const asyncRes = await fetch(`http://127.0.0.1:${port}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId: "http_async_test", message: "Did my photo leave my phone?", async: true }),
+      });
+      assert.equal(asyncRes.status, 202);
+      const asyncJson = await asyncRes.json();
+      assert.equal(asyncJson.async, true);
+      assert.ok(asyncJson.jobId.startsWith("job_"));
+
+      let poll = null;
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 50));
+        poll = await fetch(`http://127.0.0.1:${port}/api/chat/job/${encodeURIComponent(asyncJson.jobId)}`).then((r) => r.json());
+        if (poll.status === "done" || poll.status === "error") break;
+      }
+      assert.equal(poll.status, "done");
+      assert.equal(poll.result.card.type, "privacy_summary");
+      assert.equal(poll.result.card.privacyTotals.imageBytesSentToCloudLlms, 0);
     } finally {
       if (prevKey !== undefined) process.env.PROXIM_API_KEY = prevKey;
       if (prevSandboxKey !== undefined) process.env.PROXIM_SANDBOX_API_KEY = prevSandboxKey;

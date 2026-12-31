@@ -1,5 +1,9 @@
 node_modules/
 .env
+.cf/
+.cloudflare/
+.wrangler/
+dist/
 models/
 .llama-bin/
 *.gguf

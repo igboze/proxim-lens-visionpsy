@@ -97,6 +97,14 @@ npm i @qvac/sdk@0.24.0 bare-runtime-linux-x64   # or win32-x64 / darwin-arm64
 VISIONPSY_RUNTIME=qvac_sdk npm start
 ```
 
+### Option D: One-Command Hosted Demo on Cloudflare Containers (`cf deploy`)
+Want a hosted 1-click judge URL (scale-to-zero, 4 vCPU / 12 GiB RAM `standard-4` container bundling `llama-server` + `VisionPsy2-850M-q4_k_m-imat.gguf` + Node.js with async job polling)?
+```bash
+npm install
+npx cf auth login      # Requires Cloudflare Workers Paid plan ($5/mo) + running Docker Desktop
+npm run cf:deploy      # Builds Dockerfile + deploys Worker & Durable Object Container
+```
+
 ### Launch Playground, Tests & Benchmarks
 ```bash
 cp .env.example .env

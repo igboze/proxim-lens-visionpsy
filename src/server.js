@@ -48,6 +48,25 @@ loadDotEnv();
 const PUBLIC_DIR = path.join(ROOT, "public");
 const FIXTURES_DIR = path.join(ROOT, "eval", "fixtures");
 const PORT = Number(process.env.PORT || 3090);
+const CHAT_JOBS = new Map(); // jobId -> { status, stage, startedAt, result, error }
+
+function pruneOldChatJobs() {
+  const cutoff = Date.now() - 15 * 60 * 1000;
+  for (const [id, job] of CHAT_JOBS.entries()) {
+    if (job.startedAt < cutoff) CHAT_JOBS.delete(id);
+  }
+}
+
+async function waitForVisionReady(maxWaitMs = 30_000, onTick = null) {
+  const start = Date.now();
+  while (Date.now() - start < maxWaitMs) {
+    const h = await checkVisionPsyHealth().catch(() => ({ healthy: false }));
+    if (h?.healthy) return true;
+    if (onTick) onTick(Math.round((Date.now() - start) / 1000));
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  return false;
+}
 
 function sendJson(res, status, data) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
@@ -94,6 +113,11 @@ export function createServer() {
     const pathname = url.pathname;
 
     try {
+      // Fast liveness probe for container orchestrators (Cloudflare Containers / Docker)
+      if (req.method === "GET" && pathname === "/health") {
+        return sendJson(res, 200, { ok: true, service: "proxim-lens-visionpsy" });
+      }
+
       if (req.method === "GET" && pathname === "/api/health") {
         const [vision, transcribePsy] = await Promise.all([
           checkVisionPsyHealth(),
@@ -106,6 +130,7 @@ export function createServer() {
           ok: true,
           service: "proxim-lens-visionpsy",
           liveMode: true,
+          hostedContainer: String(process.env.PROXIM_LENS_CLOUDFLARE_CONTAINER || "").toLowerCase() === "true",
           proximAppApiBase: getProximAppApiBase(),
           vision,
           transcribePsy,
@@ -126,6 +151,20 @@ export function createServer() {
         const session = resetSession(body?.sessionId || "default");
         const context = await fetchProximLiveContext(session);
         return sendJson(res, 200, { success: true, context });
+      }
+
+      if (req.method === "GET" && pathname.startsWith("/api/chat/job/")) {
+        const jobId = decodeURIComponent(pathname.slice("/api/chat/job/".length)).trim();
+        const job = CHAT_JOBS.get(jobId);
+        if (!job) return sendJson(res, 404, { success: false, error: "Chat job not found or expired." });
+        const elapsedMs = Date.now() - job.startedAt;
+        if (job.status === "done") {
+          return sendJson(res, 200, { success: true, jobId, status: "done", stage: job.stage, elapsedMs, result: job.result });
+        }
+        if (job.status === "error") {
+          return sendJson(res, 200, { success: false, jobId, status: "error", stage: job.stage, elapsedMs, error: job.error });
+        }
+        return sendJson(res, 200, { success: true, jobId, status: "running", stage: job.stage, elapsedMs });
       }
 
       if (req.method === "POST" && pathname === "/api/chat") {
@@ -168,13 +207,56 @@ export function createServer() {
           }
         }
 
-        const turn = await handleChatTurn({
+        const turnArgs = {
           sessionId: body?.sessionId || "default",
           message: body?.message || "",
           images,
           multiPass: body?.multiPass !== false,
           hintMode: body?.hintMode || null,
-        });
+        };
+
+        const wantAsync = Boolean(body?.async) || url.searchParams.get("async") === "1";
+        if (wantAsync) {
+          pruneOldChatJobs();
+          const jobId = `job_${Date.now().toString(36)}_${crypto.randomBytes(4).toString("hex")}`;
+          const job = {
+            status: "running",
+            stage: images.length > 0
+              ? "Running local pixel forensics + QVAC VisionPsy2-850M (0 cloud bytes)..."
+              : "Verifying via live Proxim...",
+            startedAt: Date.now(),
+            result: null,
+            error: null,
+          };
+          CHAT_JOBS.set(jobId, job);
+
+          (async () => {
+            try {
+              if (images.length > 0 && String(process.env.PROXIM_LENS_CLOUDFLARE_CONTAINER || "").toLowerCase() === "true") {
+                const healthyNow = (await checkVisionPsyHealth().catch(() => ({ healthy: false })))?.healthy;
+                if (!healthyNow) {
+                  job.stage = "Warming up QVAC VisionPsy2-850M container...";
+                  await waitForVisionReady(45_000, (sec) => {
+                    job.stage = `Warming up QVAC VisionPsy2-850M container (${sec}s)...`;
+                  });
+                }
+                job.stage = "Running pixel forensics + QVAC VisionPsy2-850M + live Proxim verification...";
+              }
+              const turn = await handleChatTurn(turnArgs);
+              job.result = { success: true, ...turn };
+              job.stage = "Complete";
+              job.status = "done";
+            } catch (err) {
+              job.error = err?.message || String(err);
+              job.stage = "Failed";
+              job.status = "error";
+            }
+          })();
+
+          return sendJson(res, 202, { success: true, async: true, jobId, status: "running", stage: job.stage });
+        }
+
+        const turn = await handleChatTurn(turnArgs);
         return sendJson(res, 200, { success: true, ...turn });
       }
 
@@ -472,9 +554,10 @@ export function createServer() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const HOST = process.env.HOST || "0.0.0.0";
   const srv = createServer();
-  srv.listen(PORT, () => {
-    console.log(`\n🟢 Proxim Lens (QVAC VisionPsy2) Playground running at http://127.0.0.1:${PORT}`);
+  srv.listen(PORT, HOST, () => {
+    console.log(`\n🟢 Proxim Lens (QVAC VisionPsy2) running at http://${HOST === "0.0.0.0" ? "127.0.0.1" : HOST}:${PORT}`);
     console.log(`   VisionPsy2 runtime: ${process.env.VISIONPSY_RUNTIME || "http"} -> ${process.env.VISIONPSY_BASE_URL || "http://127.0.0.1:8080/v1"}`);
   });
 }

@@ -479,21 +479,30 @@
       }
     });
 
-    async function initStatus() {
+    async function initStatus(retryCount = 0) {
       try {
         const [h, w] = await Promise.all([
           fetch("/api/health").then(r => r.json()),
-          fetch(`/api/wallet?sessionId=${encodeURIComponent(sessionId)}`).then(r => r.json()),
+          retryCount === 0 ? fetch(`/api/wallet?sessionId=${encodeURIComponent(sessionId)}`).then(r => r.json()) : Promise.resolve(null),
         ]);
         vlmDot.classList.toggle("off", !h.vision?.healthy);
-        statusText.textContent = h.vision?.healthy
-          ? `On-Device ${h.vision.model.replace(/-q4.*/i, "")} · Powered by Proxim`
-          : `Powered by Live Proxim · Start VisionPsy2 for photos`;
+        if (h.vision?.healthy) {
+          const modelLabel = (h.vision.model || "VisionPsy2-850M").replace(/-q4.*/i, "");
+          statusText.textContent = h.hostedContainer
+            ? `${modelLabel} (Cloudflare Container) · Powered by Proxim`
+            : `On-Device ${modelLabel} · Powered by Proxim`;
+        } else if (h.hostedContainer && retryCount < 20) {
+          statusText.textContent = `Warming up VisionPsy2-850M on Cloudflare...`;
+          setTimeout(() => initStatus(retryCount + 1), 3000);
+        } else {
+          statusText.textContent = `Powered by Live Proxim · Start VisionPsy2 for photos`;
+        }
         transcribeServerHealthy = Boolean(h.transcribePsy?.healthy);
-        syncHeaderWallet(w);
+        if (w) syncHeaderWallet(w);
       } catch {
         vlmDot.classList.add("off");
-        statusText.textContent = "Server offline";
+        statusText.textContent = "Connecting to Proxim Lens...";
+        if (retryCount < 6) setTimeout(() => initStatus(retryCount + 1), 2500);
       }
     }
     initStatus();
@@ -836,16 +845,37 @@
       stream.scrollTop = stream.scrollHeight;
 
       try {
-        const payload = { sessionId, message: text, multiPass: true };
+        const payload = { sessionId, message: text, multiPass: true, async: hasVisual };
         if (hintMode) payload.hintMode = hintMode;
         if (fixtures.length) payload.fixtureFiles = fixtures;
         else if (imgs.length) payload.images = imgs.map(i => i.dataUrl);
 
-        const res = await fetch("/api/chat", {
+        let res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         }).then(r => r.json());
+
+        // Async polling avoids Cloudflare 125s proxy read timeouts during multi-pass CPU VisionPsy2 runs
+        if (res.success && res.async && res.jobId) {
+          const span = loader.querySelector("span");
+          while (true) {
+            await new Promise(r => setTimeout(r, 1800));
+            const poll = await fetch(`/api/chat/job/${encodeURIComponent(res.jobId)}`).then(r => r.json());
+            if (poll.status === "done") {
+              res = poll.result;
+              break;
+            }
+            if (poll.status === "error") {
+              res = { success: false, error: poll.error || "Vision processing failed." };
+              break;
+            }
+            if (span) {
+              const secs = Math.max(1, Math.round((poll.elapsedMs || 0) / 1000));
+              span.textContent = `${poll.stage || "Running QVAC VisionPsy2-850M..."} (${secs}s)`;
+            }
+          }
+        }
 
         loader.remove();
         if (!res.success) {

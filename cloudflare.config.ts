@@ -16,6 +16,7 @@ export default defineConfig({
     name: "proxim-lens",
     entrypoint,
     compatibilityDate: "2026-12-31",
+    workersDev: true,
     observability: {
       enabled: true,
       traces: {

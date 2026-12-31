@@ -153,7 +153,7 @@ export async function startProximEmailAuth(session, email) {
       email: cleanEmail,
       deviceId: session.deviceId,
       platform: "web",
-      deviceName: "Proxim Zero-UI Web",
+      deviceName: "Proxim Lens Web",
     },
   });
   return {
@@ -183,7 +183,7 @@ export async function finishProximExistingPinLogin(session, pinChallengeId, pin)
       pin: String(pin).trim(),
       deviceId: session.deviceId,
       platform: "web",
-      deviceName: "Proxim Zero-UI Web",
+      deviceName: "Proxim Lens Web",
     },
   });
   if (data?.session?.accessToken) {
@@ -205,7 +205,7 @@ export async function finishProximNewSignupPin(session, signupId, pin, displayNa
       pin: String(pin).trim(),
       acceptTerms: true,
       ...(displayName ? { displayName: String(displayName).trim().slice(0, 64) } : {}),
-      deviceName: "Proxim Zero-UI Web",
+      deviceName: "Proxim Lens Web",
     },
   });
   if (data?.session?.accessToken) {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Proxim · Zero-UI AI Banking (QVAC VisionPsy2 + TranscribePsy2)</title>
+  <title>Proxim Lens · On-Device Vision &amp; Voice AI Banking (QVAC VisionPsy2)</title>
   <style>
     :root {
       --forest: #002018;
@@ -299,12 +299,12 @@
   <div class="app">
     <header>
       <div class="brand">
-        <div class="mark">P</div>
+        <div class="mark">PL</div>
         <div>
-          <div class="brand-title">Proxim</div>
+          <div class="brand-title">Proxim Lens</div>
           <div class="brand-sub">
             <span class="dot" id="vlmDot"></span>
-            <span id="statusText">On-Device AI · 0 Cloud Bytes</span>
+            <span id="statusText">On-Device VisionPsy2 · Powered by Proxim</span>
           </div>
         </div>
       </div>
@@ -318,9 +318,9 @@
 
     <main class="stream" id="stream">
       <div class="welcome" id="welcome">
-        <div class="welcome-badge">🔒 100% Live Proxim + On-Device QVAC VisionPsy2-850M · Zero Dummy Data</div>
+        <div class="welcome-badge">🔒 Proxim Lens · On-Device QVAC VisionPsy2-850M · Powered by Live Proxim</div>
         <h1>Banking with no menus — just talk, type, or snap a photo.</h1>
-        <p>Drop a shop counter sign, handwritten bill, customer transfer alert, or Front + Back ID. Your camera &amp; voice stay 100% on-device while Proxim connects live balances, live NIBSS verification, live Fake-Alert ledger checks, and real transfers.</p>
+        <p><strong>Proxim Lens</strong> inspects shop signs, handwritten bills, customer bank alerts, and Front + Back IDs 100% on-device while connecting to live Proxim balances, live NIBSS verification, live Fake-Alert ledger checks, and real transfers.</p>
         <div class="starters">
           <div class="starter" data-action="live_signin">
             <div class="starter-title">🔐 Connect Live Proxim Account</div>
@@ -487,8 +487,8 @@
         ]);
         vlmDot.classList.toggle("off", !h.vision?.healthy);
         statusText.textContent = h.vision?.healthy
-          ? `On-Device ${h.vision.model.replace(/-q4.*/i, "")} · 0 Cloud Bytes`
-          : `Live Proxim · Start VisionPsy2 for photos`;
+          ? `On-Device ${h.vision.model.replace(/-q4.*/i, "")} · Powered by Proxim`
+          : `Powered by Live Proxim · Start VisionPsy2 for photos`;
         transcribeServerHealthy = Boolean(h.transcribePsy?.healthy);
         syncHeaderWallet(w);
       } catch {

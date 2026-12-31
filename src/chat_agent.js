@@ -1,5 +1,5 @@
 /**
- * Proxim Zero-UI — 100% Live Buttonless AI Banking Brain (Zero Dummy Values)
+ * Proxim Lens — 100% Live Buttonless On-Device AI Banking Brain (Zero Dummy Values)
  *
  * No mode tabs, no bank dropdowns, no developer fields, ZERO dummy balances or fake receipts.
  *   - 100% On-Device QVAC VisionPsy2-850M + Pixel Forensics + Multi-Pass Self-Correction
@@ -995,7 +995,7 @@ export async function handleChatTurn({
   // 4E. Friendly live intro
   const ctx = await fetchProximLiveContext(session);
   return {
-    reply: `I'm **Proxim Zero-UI** — 100% live AI banking with zero menus and zero dummy data:\n• **Type your Proxim email** (or tap *Sign in*) to connect your real live balance, FX rates, ledger & transfers\n• **Drop any shop counter sign or bill** for on-device QVAC VisionPsy2 + live NIBSS holder verification\n• **Drop a customer bank alert** for visual forgery detection + live Proxim ledger cross-check\n• **Drop Front + Back of your ID** for 100% air-gapped on-device KYC (0 cloud bytes)`,
+    reply: `I'm **Proxim Lens** (powered by Proxim) — 100% live AI banking with zero menus and zero dummy data:\n• **Type your Proxim email** (or tap *Sign in*) to connect your real live balance, FX rates, ledger & transfers\n• **Drop any shop counter sign or bill** for on-device QVAC VisionPsy2 + live NIBSS holder verification\n• **Drop a customer bank alert** for visual forgery detection + live Proxim ledger cross-check\n• **Drop Front + Back of your ID** for 100% air-gapped on-device KYC (0 cloud bytes)`,
     state: "idle",
     card: null,
     context: ctx,

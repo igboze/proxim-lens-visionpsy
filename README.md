@@ -1,7 +1,9 @@
-# Proxim Zero-UI · Buttonless AI Banking (Powered by Tether QVAC)
+# Proxim Lens · Buttonless On-Device Vision & Voice Banking (Powered by Tether QVAC)
 
 > **VisionPsy Hackathon: Build Agents That See — Track 01 (Everyday Apps)**
-> **100% Live Buttonless Mobile & Webapp AI Banking (Zero Dummy Values)** — no mode tabs, no bank dropdowns, no developer clutter, no fake demo balances or simulated receipts. Just **Text, Voice, and Image Upload** powered 100% locally by **Tether QVAC `VisionPsy2-850M` + `TranscribePsy2-0.6B`**, wrapped in **neuro-symbolic pixel forensics, autonomous multi-pass self-correction, native multi-image reasoning, and live Proxim consumer banking rails (`https://proximfi.xyz/api/app/v1` + live NIBSS multi-bank verification + Fraud Shield + Live Ledger Fake-Alert Cross-Check + real PIN-confirmed transfers)**.
+> **Proxim Lens** is a standalone, Apache-2.0 **100% Live Buttonless AI Banking** app built from scratch for VisionPsy Hackathon — no mode tabs, no bank dropdowns, no developer clutter, no fake demo balances or simulated receipts. Just **Text, Voice, and Image Upload** powered 100% locally by **Tether QVAC `VisionPsy2-850M` + `TranscribePsy2-0.6B`**, wrapped in **neuro-symbolic pixel forensics, autonomous multi-pass self-correction, native multi-image reasoning**, and connected to **Proxim's live consumer banking & NIBSS APIs (`proximfi.xyz`)**.
+
+> **Hackathon Scope Transparency:** Proxim Lens (the Zero-UI client, Neuro-Symbolic Pixel Forensics, Autonomous Multi-Pass Agent, Native 2-Image KYC/Anti-Scam Pipeline, Voice Intent Binder, and 8-case Ablation Suite) was built from scratch in this repository during VisionPsy Hackathon. It integrates with Proxim's live NIBSS and consumer banking APIs (`https://proximfi.xyz`) so every bank verification, balance, FX rate, ledger check, and transfer is 100% live.
 
 ---
 
@@ -9,7 +11,7 @@
 
 Across Nigeria and emerging markets, everyday banking still forces people to tap through 6 nested menus, manually type error-prone 10-digit bank numbers from a **counter placard or handwritten bill**, guess whether a customer's **"Bank Alert" screenshot is forged**, or upload **sensitive government IDs (KYC)** to cloud LLM APIs (`OpenAI` / `Gemini`).
 
-**Proxim Zero-UI** replaces menus and forms with **one natural conversational screen (Mobile + Webapp)** — where **100% of vision and voice stays on-device** (`0 image bytes` sent to any cloud LLM), while Proxim's live consumer APIs (`https://proximfi.xyz/api/app/v1`) connect **real Email OTP + PIN sign-in right inside chat, real unified balances (Nombank Naira VA + Global Fiat + On-Chain USDC + Savings), real live NIBSS holder verification, Recipient Fraud Shield, live Fake-Alert ledger cross-checking, and real payouts**.
+**Proxim Lens** replaces menus and forms with **one natural conversational screen (Mobile + Webapp)** — where **100% of vision and voice stays on-device** (`0 image bytes` sent to any cloud LLM), while Proxim's live consumer APIs (`https://proximfi.xyz/api/app/v1`) connect **real Email OTP + PIN sign-in right inside chat, real unified balances (Nombank Naira VA + Global Fiat + On-Chain USDC + Savings), real live NIBSS holder verification, Recipient Fraud Shield, live Fake-Alert ledger cross-checking, and real payouts**.
 
 ### Pure Conversational Flows (Zero Buttons, Zero Mode Tabs, Zero Dummy Data)
 - **Conversational Live Sign-In (Right Inside Chat):** Type your email (or tap *Sign in to Proxim*) → receive a real **6-digit Proxim Email OTP** → enter your existing **4-digit Proxim PIN** (masked automatically in chat; or pick a PIN to create a brand-new live wallet) → live balances, FX rates, savings APY, and transaction history load immediately with automatic token refresh.
@@ -102,7 +104,7 @@ cp .env.example .env
 npm test              # 15/15 unit & integration tests (Zero-UI chat, forensics, multi-pass, multi-image, voice, PIN gate)
 npm run eval          # 8/8 offline deterministic Track 01 benchmark (<1s, 0 cloud image bytes)
 npm run eval:ablation # LIVE head-to-head Single-Shot vs. Neuro-Symbolic Multi-Pass on VisionPsy2-850M
-npm start             # Open Proxim Zero-UI Mobile/Webapp at http://127.0.0.1:3090
+npm start             # Open Proxim Lens Mobile/Webapp at http://127.0.0.1:3090
 ```
 
 *(Optional: point `TRANSCRIBEPSY_BASE_URL=http://127.0.0.1:8081/v1` at a local `qvac/TranscribePsy2-0.6B-ggufs` server for on-device speech-to-text, or use the built-in browser `SpeechRecognition` / sample voice chips immediately!)*

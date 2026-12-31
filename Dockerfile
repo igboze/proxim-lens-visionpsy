@@ -1,25 +1,24 @@
 # syntax=docker/dockerfile:1
 # Proxim Lens · Cloudflare Containers Image (linux/amd64)
-# Bundles official llama.cpp server + Tether QVAC VisionPsy2-850M GGUF + Node.js Proxim Lens server
+# Built directly on official ghcr.io/ggml-org/llama.cpp:server so glibc/libstdc++ match 100%,
+# plus official Node.js 22 LTS + pre-baked Tether QVAC VisionPsy2-850M GGUF weights.
 
-FROM --platform=linux/amd64 ghcr.io/ggml-org/llama.cpp:server AS llama
+FROM --platform=linux/amd64 ghcr.io/ggml-org/llama.cpp:server
 
-FROM --platform=linux/amd64 ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive \
+    NODE_VERSION=v22.24.0
 
-ENV DEBIAN_FRONTEND=noninteractive
+# Install xz-utils + ca-certificates and official Node.js 22 LTS binary (OS-codename independent)
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates \
-      curl \
-      libgomp1 \
-      libcurl4t64 \
-    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
-    && apt-get install -y --no-install-recommends nodejs \
-    && rm -rf /var/lib/apt/lists/*
+      xz-utils \
+    && curl -fsSL "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.xz" -o /tmp/node.tar.xz \
+    && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 \
+    && rm -f /tmp/node.tar.xz \
+    && rm -rf /var/lib/apt/lists/* \
+    && node -v && npm -v
 
-# Copy official llama-server binary and shared libraries
-COPY --from=llama /app/ /opt/llama/
-ENV LD_LIBRARY_PATH="/opt/llama" \
-    PATH="/opt/llama:${PATH}"
+ENV LD_LIBRARY_PATH="/app"
 
 # Pre-bake Tether QVAC VisionPsy2-850M (Q4_K_M-imat ~464 MB) + Q8 vision projector (~113 MB)
 RUN mkdir -p /opt/models \
@@ -50,4 +49,6 @@ ENV PORT=3090 \
     LLAMA_THREADS=4
 
 EXPOSE 3090
+HEALTHCHECK --interval=15s --timeout=3s --start-period=10s CMD curl -f http://127.0.0.1:3090/health || exit 1
+ENTRYPOINT []
 CMD ["/srv/proxim-lens/entrypoint.sh"]

@@ -2,9 +2,10 @@
 set -euo pipefail
 
 export LLAMA_ARG_CHAT_TEMPLATE_KWARGS='{"enable_thinking":false}'
+export LD_LIBRARY_PATH="/app:${LD_LIBRARY_PATH:-}"
 
 echo "[proxim-lens] Starting QVAC VisionPsy2-850M llama-server on 127.0.0.1:8080 (threads=${LLAMA_THREADS:-4})..."
-/opt/llama/llama-server \
+/app/llama-server \
   --model /opt/models/VisionPsy2-850M-q4_k_m-imat.gguf \
   --mmproj /opt/models/mmproj-VisionPsy2-850M-q8.gguf \
   --host 127.0.0.1 \

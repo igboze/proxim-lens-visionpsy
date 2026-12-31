@@ -13,7 +13,7 @@ const lensContainer = defineContainer({
 
 export default defineConfig({
   worker: {
-    name: "proxim-lens",
+    name: "proxim-lens-visionpsy",
     entrypoint,
     compatibilityDate: "2026-12-31",
     workersDev: true,
@@ -25,7 +25,7 @@ export default defineConfig({
     },
     env: {
       PROXIM_LENS_CONTAINER: bindings.durableObject({
-        worker: "proxim-lens",
+        worker: "proxim-lens-visionpsy",
         exportName: "ProximLensContainer",
       }),
     },

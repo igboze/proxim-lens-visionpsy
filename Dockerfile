@@ -3,7 +3,7 @@
 # Built directly on official ghcr.io/ggml-org/llama.cpp:server so glibc/libstdc++ match 100%,
 # plus official Node.js 22 LTS + pre-baked Tether QVAC VisionPsy2-850M GGUF weights.
 
-FROM --platform=linux/amd64 ghcr.io/ggml-org/llama.cpp:server
+FROM ghcr.io/ggml-org/llama.cpp:server
 
 ENV DEBIAN_FRONTEND=noninteractive \
     NODE_VERSION=v22.24.0
